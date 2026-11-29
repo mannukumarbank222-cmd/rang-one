@@ -1212,7 +1212,9 @@ public class MainActivity extends Activity {
             final BlobReq r = blobReqs.get(token);
             if (r == null || r.tab != tab) return false;
             if (size <= 0) { blobFail(token, "empty"); return false; }
-            MediaSaver.Job j = MediaSaver.blobStart(MainActivity.this, r.title, r.url, type, (long) size);
+            // list the page address (a blob: url means nothing outside the page)
+            String page = r.tab.url != null && r.tab.url.startsWith("http") ? r.tab.url : r.url;
+            MediaSaver.Job j = MediaSaver.blobStart(MainActivity.this, r.title, page, type, (long) size);
             if (j == null) { blobReqs.remove(token); toastUi(L.t("download_failed")); return false; }
             r.job = j;
             return true;
