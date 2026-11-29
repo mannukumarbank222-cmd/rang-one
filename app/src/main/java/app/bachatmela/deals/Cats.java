@@ -7,7 +7,13 @@ public final class Cats {
     public static final String[] HI = {"कपड़े", "मोबाइल और इलेक्ट्रॉनिक्स", "घर और किचन", "ब्यूटी", "किताबें और खिलौने", "लूट डील्स 70%+"};
     public static final String[] EN = {"Fashion", "Mobile & Electronics", "Home & Kitchen", "Beauty", "Books & Toys", "Loot Deals 70%+ off"};
     public static final int[] COLOR = {0xFFFF7A00, 0xFF2D6CDF, 0xFF1E9E4A, 0xFFD6336C, 0xFF7B4BD6, 0xFFE03131};
-    public static final String[] STORES = {"Amazon", "Flipkart", "Meesho", "Myntra", "Ajio"};
+    /** Display and sort order everywhere: Meesho first. */
+    public static final String[] STORES = {"Meesho", "Amazon", "Flipkart", "Myntra", "Ajio"};
+
+    public static int storeRank(String store) {
+        for (int i = 0; i < STORES.length; i++) if (STORES[i].equalsIgnoreCase(store)) return i;
+        return STORES.length;
+    }
 
     public static int index(String key) {
         for (int i = 0; i < KEYS.length; i++) if (KEYS[i].equals(key)) return i;

@@ -1,6 +1,6 @@
 {
- "version": 1,
- "updated": "2026-11-28",
+ "version": 2,
+ "updated": "2026-11-29",
  "deals": [
   {
    "id": "bm001",
@@ -9,9 +9,10 @@
    "category": "fashion",
    "mrp": 1999,
    "price": 549,
-   "image": "https://placehold.co/400x400/FF7A00/FFFFFF/png?text=Kurta+Set&font=roboto",
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm001.jpg",
    "link": "https://www.amazon.in/s?k=mens+cotton+kurta+pyjama+set",
-   "description": "Mulayam cotton kurta-pyjama set, tyohar aur shaadi ke liye. Sizes S se XXL."
+   "description": "Mulayam cotton kurta-pyjama set, tyohar aur shaadi ke liye. Sizes S se XXL.",
+   "cashbackPercent": 4
   },
   {
    "id": "bm002",
@@ -20,9 +21,10 @@
    "category": "fashion",
    "mrp": 1299,
    "price": 299,
-   "image": "https://placehold.co/400x400/FF7A00/FFFFFF/png?text=Rayon+Kurti&font=roboto",
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm002.jpg",
    "link": "https://www.meesho.com/search?q=women+rayon+printed+kurti",
-   "description": "Rozana pehnne ke liye halki rayon kurti, sundar print ke saath."
+   "description": "Rozana pehnne ke liye halki rayon kurti, sundar print ke saath.",
+   "cashbackPercent": 8
   },
   {
    "id": "bm003",
@@ -31,9 +33,10 @@
    "category": "fashion",
    "mrp": 4999,
    "price": 1199,
-   "image": "https://placehold.co/400x400/FF7A00/FFFFFF/png?text=Silk+Saree&font=roboto",
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm003.jpg",
    "link": "https://www.myntra.com/banarasi-silk-saree",
-   "description": "Zari work wali Banarasi style saree, blouse piece ke saath."
+   "description": "Zari work wali Banarasi style saree, blouse piece ke saath.",
+   "cashbackPercent": 6
   },
   {
    "id": "bm004",
@@ -42,9 +45,10 @@
    "category": "fashion",
    "mrp": 2999,
    "price": 899,
-   "image": "https://placehold.co/400x400/FF7A00/FFFFFF/png?text=Sports+Shoes&font=roboto",
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm004.jpg",
    "link": "https://www.ajio.com/search/?text=men+running+shoes",
-   "description": "Halke aur aaramdayak running shoes, mesh upper."
+   "description": "Halke aur aaramdayak running shoes, mesh upper.",
+   "cashbackPercent": 7
   },
   {
    "id": "bm005",
@@ -53,9 +57,10 @@
    "category": "fashion",
    "mrp": 1499,
    "price": 399,
-   "image": "https://placehold.co/400x400/FF7A00/FFFFFF/png?text=Kids+Kurta&font=roboto",
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm005.jpg",
    "link": "https://www.flipkart.com/search?q=kids+dhoti+kurta",
-   "description": "Bachchon ke liye tyohar special dhoti-kurta set."
+   "description": "Bachchon ke liye tyohar special dhoti-kurta set.",
+   "cashbackPercent": 5
   },
   {
    "id": "bm006",
@@ -64,9 +69,10 @@
    "category": "electronics",
    "mrp": 19999,
    "price": 13999,
-   "image": "https://placehold.co/400x400/2D6CDF/FFFFFF/png?text=5G+Phone&font=roboto",
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm006.jpg",
    "link": "https://www.amazon.in/s?k=5g+smartphone+8gb+128gb",
-   "description": "6.7 inch display, 5000mAh battery, 50MP camera wala 5G phone."
+   "description": "6.7 inch display, 5000mAh battery, 50MP camera wala 5G phone.",
+   "cashbackPercent": 3
   },
   {
    "id": "bm007",
@@ -75,9 +81,10 @@
    "category": "electronics",
    "mrp": 3999,
    "price": 999,
-   "image": "https://placehold.co/400x400/2D6CDF/FFFFFF/png?text=TWS+Earbuds&font=roboto",
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm007.jpg",
    "link": "https://www.flipkart.com/search?q=tws+earbuds",
-   "description": "ENC mic, low latency gaming mode aur 40 ghante tak battery."
+   "description": "ENC mic, low latency gaming mode aur 40 ghante tak battery.",
+   "cashbackPercent": 3
   },
   {
    "id": "bm008",
@@ -86,9 +93,10 @@
    "category": "electronics",
    "mrp": 5999,
    "price": 1299,
-   "image": "https://placehold.co/400x400/2D6CDF/FFFFFF/png?text=Smart+Watch&font=roboto",
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm008.jpg",
    "link": "https://www.amazon.in/s?k=smart+watch+bluetooth+calling",
-   "description": "1.85 inch display, heart rate, SpO2 aur Bluetooth calling."
+   "description": "1.85 inch display, heart rate, SpO2 aur Bluetooth calling.",
+   "cashbackPercent": 3
   },
   {
    "id": "bm009",
@@ -97,9 +105,10 @@
    "category": "electronics",
    "mrp": 2499,
    "price": 1099,
-   "image": "https://placehold.co/400x400/2D6CDF/FFFFFF/png?text=Power+Bank&font=roboto",
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm009.jpg",
    "link": "https://www.flipkart.com/search?q=20000mah+power+bank",
-   "description": "22.5W fast charging, do USB port ke saath."
+   "description": "22.5W fast charging, do USB port ke saath.",
+   "cashbackPercent": 3
   },
   {
    "id": "bm010",
@@ -108,9 +117,10 @@
    "category": "electronics",
    "mrp": 17999,
    "price": 10499,
-   "image": "https://placehold.co/400x400/2D6CDF/FFFFFF/png?text=Smart+TV&font=roboto",
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm010.jpg",
    "link": "https://www.amazon.in/s?k=32+inch+smart+led+tv",
-   "description": "YouTube, Prime Video aur Netflix support wala smart TV."
+   "description": "YouTube, Prime Video aur Netflix support wala smart TV.",
+   "cashbackPercent": 3
   },
   {
    "id": "bm011",
@@ -119,9 +129,10 @@
    "category": "electronics",
    "mrp": 1999,
    "price": 449,
-   "image": "https://placehold.co/400x400/2D6CDF/FFFFFF/png?text=Neckband&font=roboto",
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm011.jpg",
    "link": "https://www.meesho.com/search?q=bluetooth+neckband",
-   "description": "Magnetic earbuds, 30 ghante playback."
+   "description": "Magnetic earbuds, 30 ghante playback.",
+   "cashbackPercent": 6
   },
   {
    "id": "bm012",
@@ -130,9 +141,10 @@
    "category": "home",
    "mrp": 2999,
    "price": 1149,
-   "image": "https://placehold.co/400x400/1E9E4A/FFFFFF/png?text=Cookware+Set&font=roboto",
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm012.jpg",
    "link": "https://www.amazon.in/s?k=non+stick+cookware+set",
-   "description": "Kadhai, tawa aur fry pan, induction ke saath bhi chalta hai."
+   "description": "Kadhai, tawa aur fry pan, induction ke saath bhi chalta hai.",
+   "cashbackPercent": 4
   },
   {
    "id": "bm013",
@@ -141,9 +153,10 @@
    "category": "home",
    "mrp": 3200,
    "price": 1699,
-   "image": "https://placehold.co/400x400/1E9E4A/FFFFFF/png?text=Pressure+Cooker&font=roboto",
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm013.jpg",
    "link": "https://www.flipkart.com/search?q=pressure+cooker+5+litre",
-   "description": "ISI mark wala 5 litre pressure cooker."
+   "description": "ISI mark wala 5 litre pressure cooker.",
+   "cashbackPercent": 5
   },
   {
    "id": "bm014",
@@ -152,9 +165,10 @@
    "category": "home",
    "mrp": 5499,
    "price": 2499,
-   "image": "https://placehold.co/400x400/1E9E4A/FFFFFF/png?text=Mixer+Grinder&font=roboto",
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm014.jpg",
    "link": "https://www.amazon.in/s?k=mixer+grinder+750w",
-   "description": "Teen jar ke saath taaqatwar 750W mixer grinder."
+   "description": "Teen jar ke saath taaqatwar 750W mixer grinder.",
+   "cashbackPercent": 4
   },
   {
    "id": "bm015",
@@ -163,9 +177,10 @@
    "category": "home",
    "mrp": 1599,
    "price": 349,
-   "image": "https://placehold.co/400x400/1E9E4A/FFFFFF/png?text=Bedsheet&font=roboto",
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm015.jpg",
    "link": "https://www.meesho.com/search?q=double+bedsheet+cotton",
-   "description": "Rang-birangi cotton double bedsheet, do takiye ke cover."
+   "description": "Rang-birangi cotton double bedsheet, do takiye ke cover.",
+   "cashbackPercent": 8
   },
   {
    "id": "bm016",
@@ -174,9 +189,10 @@
    "category": "home",
    "mrp": 999,
    "price": 199,
-   "image": "https://placehold.co/400x400/1E9E4A/FFFFFF/png?text=String+Lights&font=roboto",
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm016.jpg",
    "link": "https://www.flipkart.com/search?q=led+string+lights+diwali",
-   "description": "Tyohar ki sajavat ke liye 15 metre LED jhalar."
+   "description": "Tyohar ki sajavat ke liye 15 metre LED jhalar.",
+   "cashbackPercent": 5
   },
   {
    "id": "bm017",
@@ -185,9 +201,10 @@
    "category": "beauty",
    "mrp": 699,
    "price": 349,
-   "image": "https://placehold.co/400x400/D6336C/FFFFFF/png?text=Face+Wash&font=roboto",
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm017.jpg",
    "link": "https://www.amazon.in/s?k=herbal+face+wash+combo",
-   "description": "Neem aur haldi wala face wash, 2 ka pack."
+   "description": "Neem aur haldi wala face wash, 2 ka pack.",
+   "cashbackPercent": 4
   },
   {
    "id": "bm018",
@@ -196,9 +213,10 @@
    "category": "beauty",
    "mrp": 1499,
    "price": 399,
-   "image": "https://placehold.co/400x400/D6336C/FFFFFF/png?text=Lipstick+Set&font=roboto",
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm018.jpg",
    "link": "https://www.myntra.com/matte-lipstick-set",
-   "description": "Lambe samay tak tikne wali 6 matte shades."
+   "description": "Lambe samay tak tikne wali 6 matte shades.",
+   "cashbackPercent": 6
   },
   {
    "id": "bm019",
@@ -207,9 +225,10 @@
    "category": "beauty",
    "mrp": 1999,
    "price": 749,
-   "image": "https://placehold.co/400x400/D6336C/FFFFFF/png?text=Hair+Dryer&font=roboto",
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm019.jpg",
    "link": "https://www.flipkart.com/search?q=hair+dryer+1200w",
-   "description": "Folding handle, do heat setting."
+   "description": "Folding handle, do heat setting.",
+   "cashbackPercent": 5
   },
   {
    "id": "bm020",
@@ -218,9 +237,10 @@
    "category": "beauty",
    "mrp": 2195,
    "price": 1149,
-   "image": "https://placehold.co/400x400/D6336C/FFFFFF/png?text=Trimmer&font=roboto",
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm020.jpg",
    "link": "https://www.amazon.in/s?k=beard+trimmer",
-   "description": "20 length setting, USB charging."
+   "description": "20 length setting, USB charging.",
+   "cashbackPercent": 4
   },
   {
    "id": "bm021",
@@ -229,9 +249,10 @@
    "category": "books_toys",
    "mrp": 600,
    "price": 420,
-   "image": "https://placehold.co/400x400/7B4BD6/FFFFFF/png?text=NCERT+Books&font=roboto",
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm021.jpg",
    "link": "https://www.amazon.in/s?k=ncert+class+10+books",
-   "description": "Board exam ki taiyari ke liye NCERT kitabein."
+   "description": "Board exam ki taiyari ke liye NCERT kitabein.",
+   "cashbackPercent": 2
   },
   {
    "id": "bm022",
@@ -240,9 +261,10 @@
    "category": "books_toys",
    "mrp": 999,
    "price": 279,
-   "image": "https://placehold.co/400x400/7B4BD6/FFFFFF/png?text=Kahani+Set&font=roboto",
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm022.jpg",
    "link": "https://www.flipkart.com/search?q=hindi+story+books+for+kids",
-   "description": "Bachchon ke liye chitron wali 10 Hindi kahaniyan."
+   "description": "Bachchon ke liye chitron wali 10 Hindi kahaniyan.",
+   "cashbackPercent": 3
   },
   {
    "id": "bm023",
@@ -251,9 +273,10 @@
    "category": "books_toys",
    "mrp": 1499,
    "price": 399,
-   "image": "https://placehold.co/400x400/7B4BD6/FFFFFF/png?text=RC+Car&font=roboto",
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm023.jpg",
    "link": "https://www.meesho.com/search?q=remote+control+car",
-   "description": "Rechargeable battery wali tez remote control car."
+   "description": "Rechargeable battery wali tez remote control car.",
+   "cashbackPercent": 6
   },
   {
    "id": "bm024",
@@ -262,9 +285,59 @@
    "category": "books_toys",
    "mrp": 1999,
    "price": 549,
-   "image": "https://placehold.co/400x400/7B4BD6/FFFFFF/png?text=Blocks&font=roboto",
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm024.jpg",
    "link": "https://www.ajio.com/search/?text=building+blocks+500+pieces",
-   "description": "Rachnatmak khel ke liye 500 rang-birange blocks."
+   "description": "Rachnatmak khel ke liye 500 rang-birange blocks.",
+   "cashbackPercent": 5
+  },
+  {
+   "id": "bm025",
+   "title": "Women's Georgette Party Wear Saree",
+   "store": "Meesho",
+   "category": "fashion",
+   "mrp": 1899,
+   "price": 399,
+   "link": "https://www.meesho.com/search?q=georgette+party+wear+saree",
+   "description": "Halki georgette saree, shaadi-party ke liye chamakdaar design. Blouse piece saath mein.",
+   "cashbackPercent": 8,
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm025.jpg"
+  },
+  {
+   "id": "bm026",
+   "title": "Kitchen Storage Containers (Set of 6)",
+   "store": "Meesho",
+   "category": "home",
+   "mrp": 999,
+   "price": 249,
+   "link": "https://www.meesho.com/search?q=kitchen+storage+container+set",
+   "description": "Airtight plastic dabbe — daal, chawal, masale ke liye. Set of 6.",
+   "cashbackPercent": 8,
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm026.jpg"
+  },
+  {
+   "id": "bm027",
+   "title": "Men's Casual Printed Shirt",
+   "store": "Meesho",
+   "category": "fashion",
+   "mrp": 1199,
+   "price": 279,
+   "link": "https://www.meesho.com/search?q=men+casual+printed+shirt",
+   "description": "Cotton blend casual shirt, roz pehnne ke liye. Sizes M se XXL.",
+   "cashbackPercent": 8,
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm027.jpg"
+  },
+  {
+   "id": "bm028",
+   "title": "Women's Makeup Kit Combo",
+   "store": "Meesho",
+   "category": "beauty",
+   "mrp": 1499,
+   "price": 349,
+   "link": "https://www.meesho.com/search?q=makeup+kit+combo",
+   "description": "Kajal, lipstick, compact aur nail paint ka combo — gift ke liye bhi badhiya.",
+   "cashbackPercent": 8,
+   "image": "https://raw.githubusercontent.com/mannukumarbank222-cmd/rang-one/bachat-mela/deals/img/bm028.jpg"
   }
- ]
+ ],
+ "_note": "cashbackPercent = share of the purchase given back to the user. When you paste affiliate links, put {subid} where the network wants the sub-id (EarnKaro/Cuelinks subid); the app replaces it with the click id."
 }

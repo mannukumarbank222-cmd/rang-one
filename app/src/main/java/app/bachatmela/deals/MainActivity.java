@@ -1,6 +1,8 @@
 package app.bachatmela.deals;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -12,6 +14,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
@@ -22,15 +25,17 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 
 import static app.bachatmela.deals.Ui.*;
 
 public class MainActivity extends Activity {
-    static final int HOME = 0, CATS = 1, FAVS = 2, CALC = 3, ABOUT = 4;
-    private static final String[] TAB_HI = {"होम", "श्रेणियाँ", "पसंदीदा", "कैलकुलेटर", "जानकारी"};
-    private static final int[] TAB_IC = {R.drawable.ic_home, R.drawable.ic_grid, R.drawable.ic_heart, R.drawable.ic_calc, R.drawable.ic_info};
+    static final int HOME = 0, CATS = 1, FAVS = 2, WALLET = 3, ACCOUNT = 4;
+    private static final String[] TAB_HI = {"होम", "श्रेणियाँ", "पसंदीदा", "वॉलेट", "खाता"};
+    private static final int[] TAB_IC = {R.drawable.ic_home, R.drawable.ic_grid, R.drawable.ic_heart, R.drawable.ic_wallet, R.drawable.ic_user};
 
     private FrameLayout content;
     private TextView banner;
@@ -61,7 +66,8 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (tab == FAVS) show(FAVS);   // favourites may have changed in the detail screen
+        // favourites may have changed in the detail screen; login state may have changed in a page
+        if (tab == FAVS || tab == WALLET || tab == ACCOUNT) show(tab);
     }
 
     /** Extras let the CI screenshot script jump to a screen: tab, cat, store, q, deal, fav. */
@@ -76,9 +82,11 @@ public class MainActivity extends Activity {
         int target = HOME;
         if ("cats".equals(t)) target = CATS;
         else if ("favs".equals(t)) target = FAVS;
-        else if ("calc".equals(t)) target = CALC;
-        else if ("about".equals(t)) target = ABOUT;
+        else if ("wallet".equals(t)) target = WALLET;
+        else if ("account".equals(t)) target = ACCOUNT;
         show(target);
+        String page = i.getStringExtra("page");
+        if (page != null) PageActivity.open(this, page);
         String dealId = i.getStringExtra("deal");
         if (dealId != null) {
             Deal d = DealRepo.byId(dealId);
@@ -165,8 +173,8 @@ public class MainActivity extends Activity {
         switch (t) {
             case CATS: v = categories(); break;
             case FAVS: v = favourites(); break;
-            case CALC: v = calculator(); break;
-            case ABOUT: v = about(); break;
+            case WALLET: v = wallet(); break;
+            case ACCOUNT: v = account(); break;
             default: v = home();
         }
         content.addView(v, new FrameLayout.LayoutParams(MATCH, MATCH));
@@ -480,162 +488,451 @@ public class MainActivity extends Activity {
         return outer;
     }
 
-    // ---------------------------------------------------------------- calculator
+    // ---------------------------------------------------------------- wallet
 
-    private EditText numField(String hint, String val) {
-        EditText e = new EditText(this);
-        e.setHint(hint);
-        e.setText(val);
-        e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        e.setSingleLine(true);
-        e.setTextSize(18);
-        e.setTextColor(TEXT);
-        e.setBackground(stroke(SURFACE, DIVIDER, dp(this, 1), dp(this, 10)));
-        e.setPadding(dp(this, 14), dp(this, 12), dp(this, 14), dp(this, 12));
-        return e;
-    }
+    private int gen = 0;   // bumps on every tab render so late network replies don't draw on another tab
+    private Wallet lastWallet;
+    private String profileUpi = "";
 
-    private static double num(EditText e) {
-        try { return Double.parseDouble(e.getText().toString().trim()); } catch (Exception x) { return -1; }
-    }
-
-    private View calculator() {
+    private ScrollView pageScroll(LinearLayout col) {
         ScrollView sv = new ScrollView(this);
-        LinearLayout col = col(this);
-        col.setPadding(dp(this, 16), 0, dp(this, 16), dp(this, 24));
+        sv.setFillViewport(true);
+        col.setPadding(dp(this, 16), dp(this, 4), dp(this, 16), dp(this, 24));
         sv.addView(col);
-        TextView h = sectionTitle(this, "बचत कैलकुलेटर", "Bachat Calculator");
-        h.setPadding(0, dp(this, 14), 0, dp(this, 4));
-        col.addView(h);
-        col.addView(tv(this, "दाम और छूट % डालें — तुरंत देखें कितनी बचत होगी।", 13, TEXT2, false));
-
-        col.addView(tv(this, "असली दाम / MRP (₹)", 13, TEXT, true), margins(lp(WRAP, WRAP), this, 0, 14, 0, 6));
-        final EditText price = numField("जैसे 2499", "2499");
-        col.addView(price, lp(MATCH, WRAP));
-        col.addView(tv(this, "छूट / Discount (%)", 13, TEXT, true), margins(lp(WRAP, WRAP), this, 0, 12, 0, 6));
-        final EditText pct = numField("जैसे 40", "40");
-        col.addView(pct, lp(MATCH, WRAP));
-
-        LinearLayout quick = row(this);
-        for (final int q : new int[]{10, 25, 40, 50, 70}) {
-            TextView c = chip(this, q + "%");
-            c.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { pct.setText(String.valueOf(q)); } });
-            quick.addView(c);
-        }
-        col.addView(hscroll(quick), margins(lp(MATCH, WRAP), this, 0, 10, 0, 0));
-
-        LinearLayout res = col(this);
-        res.setBackground(round(GREEN_LIGHT, dp(this, 14)));
-        res.setPadding(dp(this, 16), dp(this, 14), dp(this, 16), dp(this, 14));
-        final TextView saveT = tv(this, "", 26, GREEN, true);
-        final TextView payT = tv(this, "", 16, TEXT, true);
-        res.addView(tv(this, "आपकी बचत · You save", 13, TEXT2, false));
-        res.addView(saveT);
-        res.addView(tv(this, "आपको चुकाने होंगे · You pay", 13, TEXT2, false), margins(lp(WRAP, WRAP), this, 0, 8, 0, 0));
-        res.addView(payT);
-        col.addView(res, margins(lp(MATCH, WRAP), this, 0, 16, 0, 0));
-
-        final Runnable calc1 = new Runnable() {
-            public void run() {
-                double p = num(price), d = num(pct);
-                if (p < 0 || d < 0 || d > 100) { saveT.setText("—"); payT.setText(d > 100 ? "छूट 100% से ज़्यादा नहीं हो सकती" : "सही संख्या डालें"); return; }
-                double s = p * d / 100.0;
-                saveT.setText(Deal.rupeesExact(s));
-                payT.setText(Deal.rupeesExact(p - s));
-            }
-        };
-
-        // reverse: MRP + sale price -> % off
-        TextView h2 = sectionTitle(this, "असली छूट कितनी है?", "Find real % off");
-        h2.setPadding(0, dp(this, 22), 0, dp(this, 4));
-        col.addView(h2);
-        LinearLayout two = row(this);
-        final EditText mrp2 = numField("MRP ₹", "1999");
-        final EditText sale2 = numField("सेल दाम ₹", "799");
-        two.addView(mrp2, lpw(1));
-        View sp = new View(this);
-        two.addView(sp, lp(dp(this, 10), 1));
-        two.addView(sale2, lpw(1));
-        col.addView(two, margins(lp(MATCH, WRAP), this, 0, 6, 0, 0));
-        final TextView offT = tv(this, "", 16, ORANGE_DARK, true);
-        offT.setBackground(round(CHIP, dp(this, 12)));
-        offT.setPadding(dp(this, 16), dp(this, 12), dp(this, 16), dp(this, 12));
-        col.addView(offT, margins(lp(MATCH, WRAP), this, 0, 12, 0, 0));
-        final Runnable calc2 = new Runnable() {
-            public void run() {
-                double m = num(mrp2), s = num(sale2);
-                if (m <= 0 || s < 0) { offT.setText("MRP और सेल दाम डालें"); return; }
-                if (s > m) { offT.setText("सेल दाम MRP से ज़्यादा है — यह छूट नहीं है"); return; }
-                double off = (m - s) * 100.0 / m;
-                offT.setText(String.format(Locale.US, "%.1f%% छूट  ·  बचत %s", off, Deal.rupeesExact(m - s)));
-            }
-        };
-        TextWatcher w = new TextWatcher() {
-            public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
-            public void onTextChanged(CharSequence s, int a, int b, int c) { }
-            public void afterTextChanged(Editable s) { calc1.run(); calc2.run(); }
-        };
-        price.addTextChangedListener(w);
-        pct.addTextChangedListener(w);
-        mrp2.addTextChangedListener(w);
-        sale2.addTextChangedListener(w);
-        calc1.run();
-        calc2.run();
         return sv;
     }
 
-    // ---------------------------------------------------------------- about
+    private View loginPrompt(String head, String sub) {
+        LinearLayout b = box(this);
+        b.setGravity(Gravity.CENTER_HORIZONTAL);
+        ImageView ic = icon(this, R.drawable.ic_wallet, ORANGE, 56);
+        b.addView(ic);
+        TextView h = tv(this, head, 19, TEXT, true);
+        h.setGravity(Gravity.CENTER);
+        h.setPadding(0, dp(this, 8), 0, dp(this, 4));
+        b.addView(h, lp(MATCH, WRAP));
+        TextView s = tv(this, sub, 14, TEXT2, false);
+        s.setGravity(Gravity.CENTER);
+        b.addView(s, lp(MATCH, WRAP));
+        TextView lg = button(this, "लॉगिन करें", ORANGE);
+        lg.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { PageActivity.open(MainActivity.this, PageActivity.LOGIN); } });
+        b.addView(lg);
+        TextView rg = button(this, "नया अकाउंट बनाएँ", GREEN);
+        rg.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { PageActivity.open(MainActivity.this, PageActivity.REGISTER); } });
+        b.addView(rg);
+        TextView n = tv(this, "डील्स देखना और ख़रीदना बिना लॉगिन भी चलता है।", 12, TEXT2, false);
+        n.setGravity(Gravity.CENTER);
+        n.setPadding(0, dp(this, 8), 0, 0);
+        b.addView(n, lp(MATCH, WRAP));
+        return b;
+    }
 
-    private View about() {
-        ScrollView sv = new ScrollView(this);
-        LinearLayout col = col(this);
-        col.setPadding(dp(this, 16), dp(this, 16), dp(this, 16), dp(this, 24));
-        sv.addView(col);
-        LinearLayout top = row(this);
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.ic_launcher);
-        top.addView(logo, lp(dp(this, 64), dp(this, 64)));
+    private View wallet() {
+        final int g = ++gen;
+        final LinearLayout col = col(this);
+        ScrollView sv = pageScroll(col);
+        if (!Fb.loggedIn(this)) {
+            col.addView(loginPrompt("कैशबैक वॉलेट", "लॉगिन करके ख़रीदें — हर ऑर्डर पर कैशबैक यहाँ जुड़ेगा और ₹100 होते ही UPI में निकालें।"));
+            return sv;
+        }
+        final TextView wait = tv(this, "वॉलेट लोड हो रहा है…", 14, TEXT2, false);
+        wait.setGravity(Gravity.CENTER);
+        wait.setPadding(0, dp(this, 40), 0, 0);
+        col.addView(wait, lp(MATCH, WRAP));
+        Fb.run(new Fb.Job<Wallet>() {
+            public Wallet call() throws Exception {
+                Wallet w = Wallet.load(MainActivity.this);
+                try { profileUpi = Fb.str(Fb.profile(MainActivity.this), "upiId"); } catch (Exception ignored) { }
+                return w;
+            }
+        }, new Fb.Done<Wallet>() {
+            public void ok(Wallet w) { if (g == gen && tab == WALLET) { lastWallet = w; renderWallet(col, w); } }
+            public void fail(Exception e) { if (g == gen && tab == WALLET) wait.setText(Fb.hindi(e)); }
+        });
+        return sv;
+    }
+
+    private View amountTile(String label, double v, int color, int bg) {
         LinearLayout t = col(this);
-        t.setPadding(dp(this, 14), 0, 0, 0);
-        t.addView(tv(this, "बचत मेला", 22, TEXT, true));
-        String ver = "1.0";
-        try { ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception ignored) { }
-        t.addView(tv(this, "Bachat Mela · संस्करण " + ver, 13, TEXT2, false));
-        top.addView(t, lpw(1));
-        col.addView(top);
-
-        col.addView(block("अस्वीकरण · Disclaimer",
-                "Bachat Mela ek deal finder aur price comparison app hai. Hum Amazon, Flipkart, Meesho, Myntra ya Ajio se jude nahi hain. Kuch links affiliate links hain; aapke kharidne par humein chhota commission mil sakta hai, aapke liye daam nahi badhta.\n\n"
-                        + "बचत मेला एक डील खोजने और दाम तुलना करने वाला ऐप है। हम Amazon, Flipkart, Meesho, Myntra या Ajio से जुड़े नहीं हैं। सभी ब्रांड नाम उनके मालिकों के हैं। दाम बदल सकते हैं — ख़रीदने से पहले स्टोर पर अंतिम दाम ज़रूर देखें।",
-                CHIP));
-        col.addView(block("प्राइवेसी · Privacy",
-                "• कोई लॉगिन नहीं, कोई अकाउंट नहीं।\n• हम आपका कोई निजी डेटा इकट्ठा नहीं करते।\n• पसंदीदा और हाल में देखी डील्स सिर्फ़ आपके फ़ोन में सेव होती हैं।\n• ऐप सिर्फ़ इंटरनेट अनुमति (INTERNET, नेटवर्क स्थिति) माँगता है — डील्स और फ़ोटो लाने के लिए।\n\nNo login, no personal data collected. Favourites stay on your device. Only internet permission is used.",
-                GREEN_LIGHT));
-        col.addView(block("कैसे काम करता है · How it works",
-                "हम अलग-अलग स्टोर की डील्स एक जगह दिखाते हैं। \"ख़रीदें\" दबाने पर डील उस स्टोर की वेबसाइट या ऐप में खुलती है — ख़रीदारी और भुगतान वहीं होता है, इस ऐप में नहीं।\n\nडील्स की सूची: " + srcLabel(),
-                SURFACE));
-        return sv;
+        t.setBackground(round(bg, dp(this, 12)));
+        t.setPadding(dp(this, 12), dp(this, 12), dp(this, 12), dp(this, 12));
+        t.addView(tv(this, label, 12, TEXT2, true));
+        t.addView(tv(this, Deal.rupeesExact(v), 20, color, true));
+        return t;
     }
 
-    private String srcLabel() {
-        switch (DealRepo.source()) {
-            case REMOTE: return "ऑनलाइन अपडेट (" + DealRepo.all().size() + " डील्स)";
-            case CACHE: return "पिछली बार सेव की गई (" + DealRepo.all().size() + " डील्स)";
-            default: return "ऐप में शामिल (" + DealRepo.all().size() + " डील्स)";
-        }
+    private void renderWallet(LinearLayout col, final Wallet w) {
+        col.removeAllViews();
+        LinearLayout big = col(this);
+        GradientDrawable gd = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF1E9E4A, 0xFF13803A});
+        gd.setCornerRadius(dp(this, 16));
+        big.setBackground(gd);
+        big.setPadding(dp(this, 18), dp(this, 16), dp(this, 18), dp(this, 16));
+        big.addView(tv(this, "निकालने के लिए उपलब्ध · Available", 13, 0xE6FFFFFF, true));
+        big.addView(tv(this, Deal.rupeesExact(w.available()), 34, 0xFFFFFFFF, true));
+        big.addView(tv(this, "पक्का कैशबैक − निकाला गया − पेंडिंग निकासी", 11, 0xCCFFFFFF, false));
+        TextView wd = tv(this, "पैसे निकालें (UPI)", 15, 0xFF13803A, true);
+        wd.setId(R.id.b_withdraw);
+        wd.setGravity(Gravity.CENTER);
+        wd.setPadding(dp(this, 14), dp(this, 10), dp(this, 14), dp(this, 10));
+        Ui.ripple(wd, 0xFFFFFFFF, dp(this, 20));
+        wd.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { withdrawDialog(w); } });
+        big.addView(wd, margins(lp(MATCH, WRAP), this, 0, 12, 0, 0));
+        col.addView(big, margins(lp(MATCH, WRAP), this, 0, 12, 0, 0));
+
+        LinearLayout r = row(this);
+        r.setBaselineAligned(false);
+        r.addView(amountTile("पेंडिंग", w.pending, 0xFFB7791F, 0xFFFFF4D6), new LinearLayout.LayoutParams(0, WRAP, 1));
+        View g1 = new View(this); r.addView(g1, lp(dp(this, 8), 1));
+        r.addView(amountTile("पक्का", w.confirmed, GREEN, GREEN_LIGHT), new LinearLayout.LayoutParams(0, WRAP, 1));
+        View g2 = new View(this); r.addView(g2, lp(dp(this, 8), 1));
+        r.addView(amountTile("निकाला गया", w.paid, 0xFF2D6CDF, 0xFFE7EFFC), new LinearLayout.LayoutParams(0, WRAP, 1));
+        col.addView(r, margins(lp(MATCH, WRAP), this, 0, 10, 0, 0));
+        if (w.pendingWithdraw > 0) col.addView(tv(this, "निकासी प्रोसेस में: " + Deal.rupeesExact(w.pendingWithdraw), 13, 0xFFB7791F, true), margins(lp(WRAP, WRAP), this, 0, 8, 0, 0));
+
+        TextView info = tv(this, "• कैशबैक स्टोर से पक्का होने में 30–60 दिन लगते हैं (रिटर्न का समय ख़त्म होने के बाद)।\n"
+                + "• कम से कम ₹100 पक्का होने पर निकाल सकते हैं।\n• भुगतान हाथ से UPI में होता है — अनुरोध के बाद 7 कामकाजी दिन तक।\n"
+                + "• सिर्फ़ लॉगिन रहते \"ख़रीदें\" दबाकर किए ऑर्डर गिने जाते हैं।", 12, 0xFF7A4B00, false);
+        info.setLineSpacing(0, 1.15f);
+        info.setBackground(round(0xFFFFF1C9, dp(this, 12)));
+        info.setPadding(dp(this, 12), dp(this, 10), dp(this, 12), dp(this, 10));
+        col.addView(info, margins(lp(MATCH, WRAP), this, 0, 12, 0, 0));
+
+        TextView my = link(this, "मेरी ख़रीदारी (क्लिक) देखें →");
+        my.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { PageActivity.open(MainActivity.this, PageActivity.CLICKS); } });
+        col.addView(my);
+
+        col.addView(sectionTitleFlat("कैशबैक इतिहास"));
+        if (w.cashback.isEmpty()) col.addView(muted("अभी कोई कैशबैक नहीं। लॉगिन रहते किसी डील पर \"ख़रीदें\" दबाकर ऑर्डर करें।"));
+        for (Map<String, Object> m : w.cashback) col.addView(historyRow(Fb.str(m, "store").isEmpty() ? "कैशबैक" : Fb.str(m, "store") + " कैशबैक",
+                Fb.str(m, "note"), Fb.date(m, "createdAt"), Fb.num(m, "amount"), Fb.str(m, "status")));
+        col.addView(sectionTitleFlat("निकासी इतिहास"));
+        if (w.withdrawals.isEmpty()) col.addView(muted("अभी कोई निकासी नहीं।"));
+        for (Map<String, Object> m : w.withdrawals) col.addView(historyRow("UPI: " + Fb.str(m, "upiId"), Fb.str(m, "note"),
+                Fb.date(m, "createdAt"), Fb.num(m, "amount"), Fb.str(m, "status")));
     }
 
-    private View block(String title, String body, int bg) {
-        LinearLayout b = col(this);
-        b.setBackground(bg == SURFACE ? stroke(SURFACE, DIVIDER, dp(this, 1), dp(this, 14)) : round(bg, dp(this, 14)));
-        b.setPadding(dp(this, 16), dp(this, 14), dp(this, 16), dp(this, 14));
-        b.addView(tv(this, title, 15, TEXT, true));
-        TextView t = tv(this, body, 14, TEXT, false);
-        t.setLineSpacing(0, 1.15f);
-        b.addView(t, margins(lp(MATCH, WRAP), this, 0, 6, 0, 0));
+    private TextView sectionTitleFlat(String s) {
+        TextView t = tv(this, s, 15, TEXT, true);
+        t.setPadding(0, dp(this, 18), 0, dp(this, 2));
+        return t;
+    }
+
+    private TextView muted(String s) {
+        TextView t = tv(this, s, 13, TEXT2, false);
+        t.setPadding(0, dp(this, 6), 0, 0);
+        return t;
+    }
+
+    private View historyRow(String title, String note, java.util.Date when, double amt, String status) {
+        LinearLayout b = box(this);
+        b.setPadding(dp(this, 14), dp(this, 10), dp(this, 14), dp(this, 10));
+        LinearLayout r = row(this);
+        LinearLayout l = col(this);
+        l.addView(tv(this, title, 14, TEXT, true));
+        l.addView(tv(this, Fb.when(when) + (note == null || note.isEmpty() ? "" : " · " + note), 12, TEXT2, false));
+        r.addView(l, lpw(1));
+        LinearLayout rt = col(this);
+        rt.setGravity(Gravity.END);
+        rt.addView(tv(this, Deal.rupeesExact(amt), 15, TEXT, true));
+        rt.addView(tv(this, Wallet.statusHi(status), 12, Wallet.statusColor(status), true));
+        r.addView(rt);
+        b.addView(r);
         LinearLayout.LayoutParams p = lp(MATCH, WRAP);
-        p.setMargins(0, dp(this, 14), 0, 0);
+        p.setMargins(0, dp(this, 6), 0, 0);
         b.setLayoutParams(p);
         return b;
+    }
+
+    private void withdrawDialog(final Wallet w) {
+        LinearLayout f = col(this);
+        f.setPadding(dp(this, 20), dp(this, 8), dp(this, 20), 0);
+        f.addView(tv(this, "उपलब्ध: " + Deal.rupeesExact(w.available()) + "  ·  कम से कम " + Deal.rupees(Wallet.MIN_WITHDRAW), 14, GREEN, true));
+        final EditText amt = field(this, "राशि ₹ (कम से कम 100)", R.id.f_amount, InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        f.addView(amt);
+        final EditText upi = field(this, "UPI ID (जैसे naam@okaxis)", R.id.f_upi, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        upi.setText(profileUpi);
+        f.addView(upi);
+        final TextView err = errorText(this);
+        f.addView(err);
+        f.addView(muted("भुगतान हाथ से किया जाता है, 7 कामकाजी दिन तक लग सकते हैं। UPI ID ध्यान से जाँच लें।"));
+        final AlertDialog d = new AlertDialog.Builder(this).setTitle("पैसे निकालें").setView(f)
+                .setPositiveButton("अनुरोध भेजें", null).setNegativeButton("रद्द करें", null).create();
+        d.setOnShowListener(new DialogInterface.OnShowListener() {
+            public void onShow(DialogInterface di) {
+                final Button ok = d.getButton(AlertDialog.BUTTON_POSITIVE);
+                ok.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        double a;
+                        try { a = Double.parseDouble(amt.getText().toString().trim()); } catch (Exception e) { a = 0; }
+                        final String u = upi.getText().toString().trim();
+                        StringBuilder sb = new StringBuilder();
+                        if (a < Wallet.MIN_WITHDRAW) sb.append("• कम से कम ₹100 निकाल सकते हैं।\n");
+                        else if (a > w.available() + 0.001) sb.append("• आपके पास सिर्फ़ ").append(Deal.rupeesExact(w.available())).append(" उपलब्ध है।\n");
+                        if (!validUpi(u)) sb.append("• UPI ID सही नहीं है (जैसे naam@okaxis या 98xxxxxx10@ybl)।\n");
+                        if (sb.length() > 0) { showError(err, sb.toString().trim()); return; }
+                        showError(err, "");
+                        ok.setEnabled(false);
+                        final double amount = Math.floor(a * 100) / 100.0;
+                        Fb.run(new Fb.Job<Boolean>() {
+                            public Boolean call() throws Exception {
+                                Map<String, Object> m = new LinkedHashMap<>();
+                                m.put("uid", Fb.uid(MainActivity.this));
+                                m.put("email", Fb.email(MainActivity.this));
+                                m.put("amount", amount);
+                                m.put("upiId", u);
+                                m.put("status", "pending");
+                                m.put("note", "");
+                                m.put("createdAt", new java.util.Date());
+                                Fb.createDoc(MainActivity.this, "withdrawals", null, m);
+                                if (!u.equals(profileUpi)) {
+                                    Map<String, Object> p = new LinkedHashMap<>();
+                                    p.put("upiId", u);
+                                    try { Fb.patchDoc(MainActivity.this, "users/" + Fb.uid(MainActivity.this), p); } catch (Exception ignored) { }
+                                }
+                                return true;
+                            }
+                        }, new Fb.Done<Boolean>() {
+                            public void ok(Boolean v) {
+                                d.dismiss();
+                                Toast.makeText(MainActivity.this, "अनुरोध भेज दिया — 7 कामकाजी दिन में UPI में आएगा।", Toast.LENGTH_LONG).show();
+                                if (tab == WALLET) show(WALLET);
+                            }
+                            public void fail(Exception e) { ok.setEnabled(true); showError(err, Fb.hindi(e)); }
+                        });
+                    }
+                });
+            }
+        });
+        d.show();
+    }
+
+    // ---------------------------------------------------------------- account
+
+    private View menuRow(String label, int color, View.OnClickListener l) {
+        LinearLayout r = row(this);
+        r.setPadding(dp(this, 16), dp(this, 14), dp(this, 16), dp(this, 14));
+        r.addView(tv(this, label, 15, color, true), lpw(1));
+        r.addView(tv(this, "›", 20, TEXT2, false));
+        Ui.ripple(r, SURFACE, dp(this, 12));
+        r.setOnClickListener(l);
+        LinearLayout.LayoutParams p = lp(MATCH, WRAP);
+        p.setMargins(0, dp(this, 8), 0, 0);
+        r.setLayoutParams(p);
+        r.setElevation(dp(this, 1));
+        return r;
+    }
+
+    private View.OnClickListener page(final String p) {
+        return new View.OnClickListener() { public void onClick(View v) { PageActivity.open(MainActivity.this, p); } };
+    }
+
+    private View account() {
+        final int g = ++gen;
+        final LinearLayout col = col(this);
+        ScrollView sv = pageScroll(col);
+        if (!Fb.loggedIn(this)) {
+            LinearLayout b = box(this);
+            b.addView(tv(this, "आप लॉगिन नहीं हैं", 18, TEXT, true));
+            b.addView(tv(this, "डील्स देखने और ख़रीदने के लिए लॉगिन ज़रूरी नहीं। कैशबैक पाने के लिए अकाउंट बनाएँ।", 13, TEXT2, false));
+            TextView lg = button(this, "लॉगिन करें", ORANGE);
+            lg.setOnClickListener(page(PageActivity.LOGIN));
+            b.addView(lg);
+            TextView rg = button(this, "नया अकाउंट बनाएँ", GREEN);
+            rg.setOnClickListener(page(PageActivity.REGISTER));
+            b.addView(rg);
+            col.addView(b);
+            col.addView(menuRow("बचत कैलकुलेटर", TEXT, page(PageActivity.CALC)));
+            col.addView(menuRow("जानकारी और प्राइवेसी नीति", TEXT, page(PageActivity.ABOUT)));
+            return sv;
+        }
+        final LinearLayout prof = box(this);
+        String nm = Fb.cachedName(this);
+        final TextView name = tv(this, nm.isEmpty() ? "नमस्ते!" : "नमस्ते, " + nm, 19, TEXT, true);
+        prof.addView(name);
+        prof.addView(tv(this, Fb.email(this), 14, TEXT2, false));
+        LinearLayout uidRow = row(this);
+        uidRow.addView(tv(this, "UID: " + Fb.uid(this), 12, TEXT2, false), lpw(1));
+        TextView copy = smallButton(this, "कॉपी", ORANGE);
+        copy.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { copyText("UID", Fb.uid(MainActivity.this)); }
+        });
+        uidRow.addView(copy);
+        prof.addView(uidRow, margins(lp(MATCH, WRAP), this, 0, 6, 0, 0));
+        final TextView verify = tv(this, "ईमेल स्थिति देख रहे हैं…", 13, TEXT2, true);
+        verify.setPadding(0, dp(this, 8), 0, 0);
+        prof.addView(verify);
+        final LinearLayout verifyRow = row(this);
+        prof.addView(verifyRow);
+        col.addView(prof);
+
+        final LinearLayout refBox = box(this);
+        refBox.addView(tv(this, "दोस्तों को बुलाएँ", 15, TEXT, true));
+        final TextView code = tv(this, "रेफ़रल कोड: " + Fb.referralCode(Fb.uid(this)), 16, ORANGE_DARK, true);
+        refBox.addView(code);
+        TextView share = smallButton(this, "कोड शेयर करें", GREEN);
+        share.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                Intent s = new Intent(Intent.ACTION_SEND);
+                s.setType("text/plain");
+                s.putExtra(Intent.EXTRA_TEXT, "बचत मेला ऐप पर रोज़ की बेस्ट डील्स और कैशबैक! रजिस्टर करते समय मेरा रेफ़रल कोड डालें: "
+                        + Fb.referralCode(Fb.uid(MainActivity.this)));
+                startActivity(Intent.createChooser(s, "रेफ़रल कोड शेयर करें"));
+            }
+        });
+        refBox.addView(share, margins(lp(WRAP, WRAP), this, 0, 8, 0, 0));
+        col.addView(refBox);
+
+        final LinearLayout upiBox = box(this);
+        final TextView upiT = tv(this, "UPI ID: …", 15, TEXT, true);
+        LinearLayout ur = row(this);
+        ur.addView(upiT, lpw(1));
+        TextView edit = smallButton(this, "बदलें", ORANGE);
+        edit.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { editUpi(upiT); } });
+        ur.addView(edit);
+        upiBox.addView(ur);
+        upiBox.addView(tv(this, "कैशबैक इसी UPI ID पर भेजा जाएगा।", 12, TEXT2, false));
+        col.addView(upiBox);
+
+        col.addView(menuRow("मेरी ख़रीदारी", TEXT, page(PageActivity.CLICKS)));
+        col.addView(menuRow("कैशबैक वॉलेट", TEXT, new View.OnClickListener() { public void onClick(View v) { show(WALLET); } }));
+        final LinearLayout adminSlot = col(this);
+        col.addView(adminSlot, lp(MATCH, WRAP));
+        if (Fb.isAdminCached(this)) adminSlot.addView(menuRow("एडमिन पैनल", ORANGE_DARK, page(PageActivity.ADMIN)));
+        col.addView(menuRow("बचत कैलकुलेटर", TEXT, page(PageActivity.CALC)));
+        col.addView(menuRow("जानकारी और प्राइवेसी नीति", TEXT, page(PageActivity.ABOUT)));
+        col.addView(menuRow("लॉगआउट", TEXT, new View.OnClickListener() {
+            public void onClick(View v) {
+                Fb.logout(MainActivity.this);
+                Toast.makeText(MainActivity.this, "लॉगआउट हो गया", Toast.LENGTH_SHORT).show();
+                show(ACCOUNT);
+            }
+        }));
+        col.addView(menuRow("अकाउंट डिलीट करें", RED, new View.OnClickListener() { public void onClick(View v) { deleteDialog(); } }));
+
+        Fb.run(new Fb.Job<Object[]>() {
+            public Object[] call() throws Exception {
+                Map<String, Object> p = Fb.profile(MainActivity.this);
+                boolean ver = false, adm = false;
+                try { ver = Fb.emailVerified(MainActivity.this); } catch (Exception ignored) { }
+                try { adm = Fb.checkAdmin(MainActivity.this); } catch (Exception ignored) { }
+                return new Object[]{p, ver, adm};
+            }
+        }, new Fb.Done<Object[]>() {
+            @SuppressWarnings("unchecked")
+            public void ok(Object[] r) {
+                if (g != gen || tab != ACCOUNT) return;
+                Map<String, Object> p = (Map<String, Object>) r[0];
+                String n = Fb.str(p, "name");
+                Fb.cacheName(MainActivity.this, n);
+                name.setText(n.isEmpty() ? "नमस्ते!" : "नमस्ते, " + n);
+                profileUpi = Fb.str(p, "upiId");
+                upiT.setText("UPI ID: " + (profileUpi.isEmpty() ? "अभी नहीं जोड़ा" : profileUpi));
+                if (!Fb.str(p, "referralCode").isEmpty()) code.setText("रेफ़रल कोड: " + Fb.str(p, "referralCode"));
+                boolean ver = (Boolean) r[1];
+                verify.setText(ver ? "✓ ईमेल वेरिफ़ाइड है" : "ईमेल अभी वेरिफ़ाई नहीं हुआ — inbox में लिंक दबाएँ");
+                verify.setTextColor(ver ? GREEN : 0xFFB7791F);
+                verifyRow.removeAllViews();
+                if (!ver) {
+                    TextView again = smallButton(MainActivity.this, "वेरिफ़िकेशन ईमेल फिर भेजें", ORANGE);
+                    again.setOnClickListener(new View.OnClickListener() {
+                        public void onClick(View v) {
+                            Fb.run(new Fb.Job<Boolean>() {
+                                public Boolean call() throws Exception { Fb.sendVerify(MainActivity.this); return true; }
+                            }, new Fb.Done<Boolean>() {
+                                public void ok(Boolean v) { Toast.makeText(MainActivity.this, "ईमेल भेज दिया", Toast.LENGTH_SHORT).show(); }
+                                public void fail(Exception e) { Toast.makeText(MainActivity.this, Fb.hindi(e), Toast.LENGTH_LONG).show(); }
+                            });
+                        }
+                    });
+                    verifyRow.addView(again, margins(lp(WRAP, WRAP), MainActivity.this, 0, 6, 0, 0));
+                }
+                adminSlot.removeAllViews();
+                if ((Boolean) r[2]) adminSlot.addView(menuRow("एडमिन पैनल", ORANGE_DARK, page(PageActivity.ADMIN)));
+            }
+            public void fail(Exception e) {
+                if (g != gen || tab != ACCOUNT) return;
+                verify.setText(Fb.hindi(e));
+                if (e instanceof Fb.FbError && Fb.hindi(e).startsWith("फिर से लॉगिन")) { Fb.logout(MainActivity.this); show(ACCOUNT); }
+            }
+        });
+        return sv;
+    }
+
+    private void copyText(String label, String s) {
+        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText(label, s));
+        Toast.makeText(this, label + " कॉपी हुआ", Toast.LENGTH_SHORT).show();
+    }
+
+    private void editUpi(final TextView upiT) {
+        LinearLayout f = col(this);
+        f.setPadding(dp(this, 20), dp(this, 8), dp(this, 20), 0);
+        final EditText upi = field(this, "UPI ID (जैसे naam@okaxis)", R.id.f_upi, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        upi.setText(profileUpi);
+        f.addView(upi);
+        final TextView err = errorText(this);
+        f.addView(err);
+        final AlertDialog d = new AlertDialog.Builder(this).setTitle("UPI ID").setView(f)
+                .setPositiveButton("सेव करें", null).setNegativeButton("रद्द करें", null).create();
+        d.setOnShowListener(new DialogInterface.OnShowListener() {
+            public void onShow(DialogInterface di) {
+                d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        final String u = upi.getText().toString().trim();
+                        if (!validUpi(u)) { showError(err, "UPI ID सही नहीं है (जैसे naam@okaxis)।"); return; }
+                        Fb.run(new Fb.Job<Boolean>() {
+                            public Boolean call() throws Exception {
+                                Map<String, Object> p = new LinkedHashMap<>();
+                                p.put("upiId", u);
+                                Fb.patchDoc(MainActivity.this, "users/" + Fb.uid(MainActivity.this), p);
+                                return true;
+                            }
+                        }, new Fb.Done<Boolean>() {
+                            public void ok(Boolean v) { profileUpi = u; upiT.setText("UPI ID: " + u); d.dismiss(); Toast.makeText(MainActivity.this, "UPI ID सेव हुई", Toast.LENGTH_SHORT).show(); }
+                            public void fail(Exception e) { showError(err, Fb.hindi(e)); }
+                        });
+                    }
+                });
+            }
+        });
+        d.show();
+    }
+
+    private void deleteDialog() {
+        LinearLayout f = col(this);
+        f.setPadding(dp(this, 20), dp(this, 8), dp(this, 20), 0);
+        f.addView(tv(this, "आपका अकाउंट, नाम, ईमेल और UPI ID हटा दिए जाएँगे। बचा हुआ कैशबैक भी चला जाएगा। पक्का करने के लिए पासवर्ड डालें।", 14, TEXT, false));
+        final EditText pass = field(this, "पासवर्ड", R.id.f_pass, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        f.addView(pass);
+        final TextView err = errorText(this);
+        f.addView(err);
+        final AlertDialog d = new AlertDialog.Builder(this).setTitle("अकाउंट डिलीट करें?").setView(f)
+                .setPositiveButton("हमेशा के लिए डिलीट करें", null).setNegativeButton("रद्द करें", null).create();
+        d.setOnShowListener(new DialogInterface.OnShowListener() {
+            public void onShow(DialogInterface di) {
+                final Button ok = d.getButton(AlertDialog.BUTTON_POSITIVE);
+                ok.setTextColor(RED);
+                ok.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        final String p = pass.getText().toString();
+                        if (p.isEmpty()) { showError(err, "पासवर्ड डालें।"); return; }
+                        ok.setEnabled(false);
+                        Fb.run(new Fb.Job<Boolean>() {
+                            public Boolean call() throws Exception { Fb.deleteAccount(MainActivity.this, p); return true; }
+                        }, new Fb.Done<Boolean>() {
+                            public void ok(Boolean v) {
+                                d.dismiss();
+                                android.util.Log.i("BM_ACCOUNT", "account deleted");
+                                Toast.makeText(MainActivity.this, "अकाउंट डिलीट हो गया", Toast.LENGTH_LONG).show();
+                                show(ACCOUNT);
+                            }
+                            public void fail(Exception e) { ok.setEnabled(true); showError(err, Fb.hindi(e)); }
+                        });
+                    }
+                });
+            }
+        });
+        d.show();
     }
 }

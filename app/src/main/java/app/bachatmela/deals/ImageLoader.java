@@ -72,7 +72,7 @@ public final class ImageLoader {
             con.setConnectTimeout(8000);
             con.setReadTimeout(12000);
             con.setInstanceFollowRedirects(true);
-            con.setRequestProperty("User-Agent", "BachatMela/1.0 (Android)");
+            con.setRequestProperty("User-Agent", "BachatMela/1.1 (Android)");
             if (con.getResponseCode() != 200) { con.disconnect(); return null; }
             File tmp = new File(dir, f.getName() + ".tmp");
             InputStream in = con.getInputStream();

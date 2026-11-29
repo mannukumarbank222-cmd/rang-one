@@ -1,3 +1,15 @@
 <resources>
   <item name="tag_url" type="id" />
+  <item name="f_name" type="id" />
+  <item name="f_email" type="id" />
+  <item name="f_pass" type="id" />
+  <item name="f_ref" type="id" />
+  <item name="f_amount" type="id" />
+  <item name="f_upi" type="id" />
+  <item name="f_note" type="id" />
+  <item name="f_user" type="id" />
+  <item name="f_store" type="id" />
+  <item name="f_err" type="id" />
+  <item name="b_submit" type="id" />
+  <item name="b_withdraw" type="id" />
 </resources>

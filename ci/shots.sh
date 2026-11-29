@@ -1,81 +1,182 @@
 #!/bin/bash
-# Screenshots of Bachat Mela on an Android 13 emulator (Pixel 2 profile, 1080x1920).
+# Bachat Mela 1.1 screenshots + end-to-end check on an Android 13 emulator (Pixel 2 profile, 1080x1920).
+# Registers a throwaway account through the UI, buys once while logged in, verifies the click document via
+# Firestore REST, and deletes the account through the UI at the end.
 set -x
 P=app.bachatmela.deals
 A=$P/.MainActivity
+K=AIzaSyB6MTLcQjQbn-m0EDXLjvWnPSeRw-IAWA4
+RUN=${GITHUB_RUN_NUMBER:-0}.${GITHUB_RUN_ATTEMPT:-1}
+EMAIL="bm.ci.${RUN}@example.com"
+PASS="CiTest2026x"
 mkdir -p shots
 shot() { sleep ${2:-3}; adb exec-out screencap -p > shots/$1.png; }
 crashcheck() { adb logcat -d -b crash > shots/crash_$1.txt 2>&1; }
 go() { adb shell am start -W -n $A "$@"; }
-tap() {  # tap the first view whose text contains $1
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml shots/ui_last.xml >/dev/null 2>&1
-  python3 - "$1" <<'P'
+dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml shots/ui_last.xml >/dev/null 2>&1; }
+# tap the first node whose text / content-desc contains $1, or whose resource id is $1 when it starts with id:
+tap() {
+  dump
+  python3 - "$1" <<'PY'
 import re,subprocess,sys
 s=open('shots/ui_last.xml',encoding='utf8').read()
 lab=sys.argv[1]
-for m in re.finditer(r'<node [^>]*?text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',s):
-    if lab in m.group(1):
-        x=(int(m.group(2))+int(m.group(4)))//2; y=(int(m.group(3))+int(m.group(5)))//2
+for m in re.finditer(r'<node [^>]*?/?>',s):
+    n=m.group(0)
+    t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); r=re.search(r'resource-id="([^"]*)"',n)
+    b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if not b: continue
+    ok = (r and r.group(1).endswith('id/'+lab[3:])) if lab.startswith('id:') else ((t and lab in t.group(1)) or (d and lab in d.group(1)))
+    if ok:
+        x=(int(b.group(1))+int(b.group(3)))//2; y=(int(b.group(2))+int(b.group(4)))//2
         subprocess.call(['adb','shell','input','tap',str(x),str(y)]); print('tapped',lab,x,y); sys.exit(0)
-print('NOT FOUND',lab)
-P
+print('NOT FOUND',lab); sys.exit(1)
+PY
 }
-adb install -r BachatMela_v1.0.apk
+has() { dump; grep -q "$1" shots/ui_last.xml; }
+waitfor() { for i in $(seq 1 ${2:-30}); do has "$1" && return 0; sleep 1; done; echo "TIMEOUT waiting for $1"; return 1; }
+hidekb() { if adb shell dumpsys input_method | grep -q "mInputShown=true"; then adb shell input keyevent 4; sleep 1; fi; }
+typein() { tap "id:$1"; sleep 1; adb shell input text "$2"; sleep 1; hidekb; }
+tapscroll() { tap "$1" || { adb shell input swipe 540 1400 540 700 300; sleep 1; tap "$1"; }; }
+upscroll() { adb shell input swipe 540 1500 540 500 400; sleep 2; }
+
+adb install -r BachatMela_v1.1.apk
 adb shell pm list packages | grep $P
 adb shell dumpsys package $P | grep -E "versionName|versionCode|permission" > shots/dumpsys.txt
-adb shell wm size; adb shell wm density
 adb shell settings put global sysui_demo_allowed 1
 adb shell am broadcast -a com.android.systemui.demo -e command enter
 adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 1030
 adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 92 -e plugged false
 adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e mobile show -e datatype 4g -e level 4
 adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
-# warm up: first launch fetches remote deals and caches images
+adb logcat -c
+
+# ---- logged out: browsing never needs a login
 go; sleep 20
 adb shell am force-stop $P; sleep 1
 go
 shot 01_home 10
+dump; python3 - <<'PY' > shots/home_order.txt
+import re
+s=open('shots/ui_last.xml',encoding='utf8').read()
+stores=['Meesho','Amazon','Flipkart','Myntra','Ajio']
+print('store badges top-to-bottom:',[t for t in re.findall(r' text="([^"]*)"',s) if t in stores])
+PY
 crashcheck 1
-go --es tab home --es cat electronics --es store all
-shot 02_category_electronics 6
-go --es tab home --es cat loot --es store all
-shot extra_category_loot 5
+go --es tab home --es cat all --es store all --es list 1
+shot 02_home_feed 6
+go --es tab home --es list 0
 go --es tab cats
-shot 07_categories 4
-# deal detail + save some favourites
-go --es tab home --es cat all --es deal bm006
-shot 03_detail 6
-tap "सेव करें"; sleep 2
-shot extra_detail_saved 1
-go --es deal bm003; sleep 4; tap "सेव करें"; sleep 2
-go --es deal bm016; sleep 4; tap "सेव करें"; sleep 2
-crashcheck 2
-go --es tab favs --es recent 0
-shot 04_favourites 5
-go --es tab favs --es recent 1
-shot 08_recently_viewed 4
-go --es tab calc
-shot 05_calculator 4
-go --es tab about
-shot 06_about 4
-go --es tab home --es cat all --es store Flipkart --es list 1
-shot 09_list_flipkart 6
-go --es tab home --es cat all --es store all --es list 0 --es q earbuds
-shot 10_search 5
-crashcheck 3
-# Buy button must hand off to an external browser, not an in-app WebView
-go --es tab home --es deal bm007; sleep 4
-tap "Buy on"; sleep 6
-adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" > shots/buy_handoff.txt
-shot extra_buy_handoff 3
+shot 03_categories 4
+upscroll
+shot 03b_categories_by_store 1
+go --es tab home --es deal bm025
+shot 04_detail_logged_out 6
+tap "Buy on"; sleep 3
+shot 05_buy_hint_logged_out 1
+tap "अभी नहीं"; sleep 8
+adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" > shots/buy_handoff_guest.txt
+shot extra_store_opened_guest 2
 adb shell input keyevent 4; sleep 1
-# offline behaviour
+crashcheck 2
+
+# ---- wallet asks for login; register through the UI
+go --es tab wallet
+shot 06_wallet_logged_out 4
+tap "लॉगिन करें"; sleep 3
+shot 07_login 1
+tap "पासवर्ड भूल गए"; sleep 3
+shot 08_forgot_password 1
+adb shell input keyevent 4; sleep 2
+tap "नया अकाउंट बनाएँ"; sleep 3
+typein f_name "CI%sTester"
+typein f_email "$EMAIL"
+typein f_pass "$PASS"
+shot 09_register_filled 1
+tapscroll "id:b_submit"
+waitfor "निकालने के लिए उपलब्ध" 40
+shot 10_wallet 4
+crashcheck 3
+tap "पैसे निकालें"; sleep 3
+typein f_amount "50"
+typein f_upi "abc"
+tap "अनुरोध भेजें"; sleep 2
+shot 11_withdraw_validation 1
+tap "रद्द करें"; sleep 1
+
+# ---- logged-in Buy creates clicks/{id}
+go --es tab home --es deal bm025
+shot 12_detail_logged_in 6
+tap "Buy on"; sleep 10
+adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" > shots/buy_handoff_logged_in.txt
+shot extra_store_opened_logged_in 2
+adb shell input keyevent 4; sleep 1
+adb logcat -d -s BM_BUY BM_FB > shots/buy_log.txt
+python3 - "$EMAIL" "$PASS" "$K" <<'PY' > shots/click_check.txt 2>&1
+import json,sys,urllib.request
+em,pw,k=sys.argv[1:4]
+def post(u,b,t=None):
+    r=urllib.request.Request(u,data=json.dumps(b).encode(),method='POST'); r.add_header('Content-Type','application/json')
+    if t: r.add_header('Authorization','Bearer '+t)
+    return json.loads(urllib.request.urlopen(r).read())
+a=post('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+k,{'email':em,'password':pw,'returnSecureToken':True})
+q={'structuredQuery':{'from':[{'collectionId':'clicks'}],'where':{'fieldFilter':{'field':{'fieldPath':'uid'},'op':'EQUAL','value':{'stringValue':a['localId']}}}}}
+r=post('https://firestore.googleapis.com/v1/projects/bachat-mela/databases/(default)/documents:runQuery',q,a['idToken'])
+docs=[x['document'] for x in r if 'document' in x]
+print('uid',a['localId'],'clicks',len(docs))
+for d in docs: print(d['name'].split('/')[-1],{k:list(v.values())[0] for k,v in d['fields'].items()})
+print('CLICK_OK' if docs else 'CLICK_MISSING')
+PY
+cat shots/click_check.txt
+go --es tab home --es page clicks
+shot 13_my_clicks 8
+go --es tab account
+shot 14_account 8
+if has "एडमिन"; then echo "ADMIN ENTRY VISIBLE (unexpected)" > shots/admin_check.txt; else echo "admin entry hidden for normal user: OK" > shots/admin_check.txt; fi
+upscroll
+shot 14b_account_bottom 1
+go --es tab home --es page about
+shot 15_about 4
+go --es tab home --es page calc
+shot 16_calculator 4
+go --es tab home --es deal bm002; sleep 4; tap "सेव करें"; sleep 1
+go --es tab home --es deal bm026; sleep 4; tap "सेव करें"; sleep 1
+go --es tab favs --es recent 0
+shot 17_favourites 4
+crashcheck 4
+
+# ---- delete the test account through the UI
+go --es tab account; sleep 6
+upscroll; upscroll
+tapscroll "अकाउंट डिलीट करें"; sleep 2
+typein f_pass "$PASS"
+shot extra_delete_dialog 1
+tap "हमेशा के लिए डिलीट करें"; sleep 10
+shot 18_account_deleted 2
+adb logcat -d -s BM_ACCOUNT > shots/delete_log.txt
+python3 - "$EMAIL" "$PASS" "$K" <<'PY' > shots/delete_check.txt 2>&1
+import json,sys,urllib.request
+em,pw,k=sys.argv[1:4]
+def post(u,b):
+    r=urllib.request.Request(u,data=json.dumps(b).encode(),method='POST'); r.add_header('Content-Type','application/json')
+    return json.loads(urllib.request.urlopen(r).read())
+try:
+    a=post('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+k,{'email':em,'password':pw,'returnSecureToken':True})
+    print('UI delete did not remove the account; deleting via REST')
+    post('https://identitytoolkit.googleapis.com/v1/accounts:delete?key='+k,{'idToken':a['idToken']}); print('DELETED_VIA_REST')
+except urllib.error.HTTPError as e:
+    print('sign-in now fails:',e.code,e.read()[:200]); print('DELETED_OK')
+PY
+cat shots/delete_check.txt
+
+# ---- offline
 adb shell svc wifi disable; adb shell svc data disable; sleep 3
 adb shell am force-stop $P; sleep 1
 go
 shot extra_offline 6
 adb shell svc wifi enable; adb shell svc data enable
-crashcheck 4
+crashcheck 5
 adb logcat -d > shots/logcat.txt 2>&1
+rm -f shots/ui_last.xml
 ls -la shots
 exit 0

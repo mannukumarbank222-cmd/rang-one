@@ -12,6 +12,8 @@ import java.util.Locale;
 public class Deal {
     public String id, title, store, category, image, link, description;
     public double mrp, price;
+    /** Share of the price given back as cashback (owner sets it per deal in deals.json). */
+    public double cashbackPercent;
 
     public int percentOff() {
         if (mrp <= 0 || price >= mrp) return 0;
@@ -19,6 +21,14 @@ public class Deal {
     }
 
     public double savings() { return Math.max(0, mrp - price); }
+
+    /** Estimated cashback on the deal price, rounded down to whole rupees. */
+    public double estCashback() { return Math.floor(price * cashbackPercent / 100.0); }
+
+    public String cashbackLabel() {
+        double p = cashbackPercent;
+        return (Math.abs(p - Math.round(p)) < 0.01 ? String.valueOf(Math.round(p)) : String.valueOf(p)) + "% कैशबैक";
+    }
 
     public boolean isLoot() { return percentOff() >= 70; }
 
@@ -33,6 +43,7 @@ public class Deal {
         d.description = o.optString("description");
         d.mrp = o.optDouble("mrp", 0);
         d.price = o.optDouble("price", 0);
+        d.cashbackPercent = Math.max(0, Math.min(50, o.optDouble("cashbackPercent", 0)));
         return d;
     }
 
@@ -41,7 +52,7 @@ public class Deal {
         try {
             o.put("id", id); o.put("title", title); o.put("store", store); o.put("category", category);
             o.put("image", image); o.put("link", link); o.put("description", description);
-            o.put("mrp", mrp); o.put("price", price);
+            o.put("mrp", mrp); o.put("price", price); o.put("cashbackPercent", cashbackPercent);
         } catch (JSONException ignored) { }
         return o;
     }
@@ -58,7 +69,15 @@ public class Deal {
             if (d.id.isEmpty() || d.title.isEmpty()) continue;
             out.add(d);
         }
+        sortByStore(out);
         return out;
+    }
+
+    /** Stable sort by store order (Meesho first); deals keep their JSON order within a store. */
+    public static void sortByStore(List<Deal> l) {
+        java.util.Collections.sort(l, new java.util.Comparator<Deal>() {
+            public int compare(Deal a, Deal b) { return Cats.storeRank(a.store) - Cats.storeRank(b.store); }
+        });
     }
 
     public static String rupees(double v) {

@@ -20,9 +20,9 @@ jobs:
         env:
           KS_PATH: ${{ runner.temp }}/bharosa.keystore
           KS_PASS: ${{ secrets.KEYSTORE_PASS }}
-      - run: cp app/build/outputs/apk/release/app-release.apk BachatMela_v1.0.apk
+      - run: cp app/build/outputs/apk/release/app-release.apk BachatMela_v1.1.apk
       - uses: actions/upload-artifact@v4
-        with: { name: apk, path: BachatMela_v1.0.apk }
+        with: { name: apk, path: BachatMela_v1.1.apk }
   shots:
     needs: build
     runs-on: ubuntu-latest
@@ -62,11 +62,11 @@ jobs:
           if [ -d shots ]; then (cd shots && zip -r ../screenshots.zip .); else touch screenshots.zip; fi
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: bachat-mela-v1.0-build-${{ github.run_number }}
+          tag_name: bachat-mela-v1.1-build-${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: Bachat Mela 1.0 build ${{ github.run_number }}
-          body: "Bachat Mela (app.bachatmela.deals) 1.0 — signed release APK + emulator screenshots."
+          name: Bachat Mela 1.1 build ${{ github.run_number }}
+          body: "Bachat Mela (app.bachatmela.deals) 1.1 (versionCode 2) — cashback wallet (Firebase), Meesho-first deals, store-app Buy. Signed release APK + emulator screenshots."
           files: |
-            BachatMela_v1.0.apk
+            BachatMela_v1.1.apk
             screenshots.zip
           make_latest: false

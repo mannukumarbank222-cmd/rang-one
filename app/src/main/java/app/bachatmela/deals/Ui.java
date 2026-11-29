@@ -158,5 +158,82 @@ public final class Ui {
         return t;
     }
 
+    /** Labelled text field for forms. */
+    public static android.widget.EditText field(Context c, String hint, int id, int inputType) {
+        android.widget.EditText e = new android.widget.EditText(c);
+        e.setId(id);
+        e.setHint(hint);
+        e.setInputType(inputType);
+        e.setSingleLine(true);
+        e.setTextSize(16);
+        e.setTextColor(TEXT);
+        e.setHintTextColor(0xFF9C928A);
+        e.setBackground(stroke(SURFACE, DIVIDER, dp(c, 1), dp(c, 10)));
+        e.setPadding(dp(c, 14), dp(c, 12), dp(c, 14), dp(c, 12));
+        LinearLayout.LayoutParams p = lp(MATCH, WRAP);
+        p.setMargins(0, dp(c, 6), 0, dp(c, 4));
+        e.setLayoutParams(p);
+        return e;
+    }
+
+    public static TextView button(Context c, String label, int color) {
+        TextView b = tv(c, label, 16, 0xFFFFFFFF, true);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(c, 16), dp(c, 13), dp(c, 16), dp(c, 13));
+        ripple(b, color, dp(c, 24));
+        LinearLayout.LayoutParams p = lp(MATCH, WRAP);
+        p.setMargins(0, dp(c, 12), 0, dp(c, 4));
+        b.setLayoutParams(p);
+        return b;
+    }
+
+    public static TextView smallButton(Context c, String label, int color) {
+        TextView b = tv(c, label, 13, 0xFFFFFFFF, true);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(c, 12), dp(c, 6), dp(c, 12), dp(c, 7));
+        ripple(b, color, dp(c, 16));
+        return b;
+    }
+
+    public static TextView link(Context c, String label) {
+        TextView t = tv(c, label, 14, ORANGE_DARK, true);
+        t.setPadding(dp(c, 4), dp(c, 10), dp(c, 4), dp(c, 10));
+        t.setBackgroundResource(android.R.drawable.list_selector_background);
+        return t;
+    }
+
+    public static TextView errorText(Context c) {
+        TextView t = tv(c, "", 13, RED, true);
+        t.setId(R.id.f_err);
+        t.setVisibility(View.GONE);
+        t.setPadding(0, dp(c, 6), 0, 0);
+        return t;
+    }
+
+    public static void showError(TextView t, String msg) {
+        t.setText(msg);
+        t.setVisibility(msg == null || msg.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
+    /** White rounded card container (vertical). */
+    public static LinearLayout box(Context c) {
+        LinearLayout b = col(c);
+        b.setBackground(stroke(SURFACE, DIVIDER, dp(c, 1), dp(c, 14)));
+        b.setPadding(dp(c, 16), dp(c, 14), dp(c, 16), dp(c, 14));
+        LinearLayout.LayoutParams p = lp(MATCH, WRAP);
+        p.setMargins(0, dp(c, 12), 0, 0);
+        b.setLayoutParams(p);
+        return b;
+    }
+
+    public static boolean validEmail(String e) {
+        return e != null && android.util.Patterns.EMAIL_ADDRESS.matcher(e.trim()).matches();
+    }
+
+    /** UPI VPA like name@okaxis / 9876543210@ybl. */
+    public static boolean validUpi(String u) {
+        return u != null && u.trim().matches("^[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9]{1,63}$");
+    }
+
     private Ui() { }
 }

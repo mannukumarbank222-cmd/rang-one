@@ -48,19 +48,48 @@ public final class DealViews {
         return pr;
     }
 
-    public static View gridCard(Activity a, Deal d) {
-        LinearLayout col = col(a);
+    /** Small "X% कैशबैक" pill. */
+    public static TextView cashbackBadge(Activity a, Deal d) {
+        TextView t = tv(a, d.cashbackLabel(), 11, 0xFF5A3A00, true);
+        t.setBackground(round(SAFFRON, dp(a, 4)));
+        t.setPadding(dp(a, 6), dp(a, 2), dp(a, 6), dp(a, 2));
+        return t;
+    }
+
+    /** Big product photo with the discount and cashback badges over it. */
+    private static FrameLayout photo(Activity a, Deal d, float ratio) {
         FrameLayout imgBox = new FrameLayout(a);
+        imgBox.setBackgroundColor(0xFFFFF1E6);
         SquareImageView iv = new SquareImageView(a);
-        iv.ratio = 0.72f;
+        iv.ratio = ratio;
+        iv.setContentDescription(d.title + " photo");
         imgBox.addView(iv, new FrameLayout.LayoutParams(MATCH, WRAP));
         ImageLoader.get(a).load(d.image, iv, d.category, d.title);
-        TextView off = offBadge(a, d.percentOff());
         FrameLayout.LayoutParams op = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP | Gravity.START);
         op.setMargins(dp(a, 8), dp(a, 8), 0, 0);
-        imgBox.addView(off, op);
-        col.addView(imgBox, lp(MATCH, WRAP));
+        imgBox.addView(offBadge(a, d.percentOff()), op);
+        if (d.cashbackPercent > 0) {
+            FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM | Gravity.START);
+            cp.setMargins(dp(a, 8), 0, 0, dp(a, 8));
+            imgBox.addView(cashbackBadge(a, d), cp);
+        }
+        return imgBox;
+    }
 
+    /** Quick buy button on the card: opens the store app (or browser) without going through the detail screen. */
+    private static TextView quickBuy(final Activity a, final Deal d, float sp) {
+        TextView b = tv(a, "ख़रीदें", sp, 0xFFFFFFFF, true);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(a, 10), dp(a, 7), dp(a, 10), dp(a, 8));
+        Ui.ripple(b, GREEN, dp(a, 18));
+        b.setContentDescription("ख़रीदें " + d.store + " " + d.title);
+        b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Buy.start(a, d); } });
+        return b;
+    }
+
+    public static View gridCard(Activity a, Deal d) {
+        LinearLayout col = col(a);
+        col.addView(photo(a, d, 1.0f), lp(MATCH, WRAP));
         LinearLayout info = col(a);
         info.setPadding(dp(a, 10), dp(a, 8), dp(a, 10), dp(a, 10));
         info.addView(storeBadge(a, d.store), lp(WRAP, WRAP));
@@ -69,32 +98,34 @@ public final class DealViews {
         info.addView(title, margins(lp(MATCH, WRAP), a, 0, 5, 0, 4));
         info.addView(priceRow(a, d, 16));
         TextView save = tv(a, Deal.rupees(d.savings()) + " की बचत", 11, GREEN, true);
-        info.addView(save, margins(lp(WRAP, WRAP), a, 0, 2, 0, 0));
+        info.addView(save, margins(lp(WRAP, WRAP), a, 0, 2, 0, 6));
+        info.addView(quickBuy(a, d, 13), lp(MATCH, WRAP));
         col.addView(info);
         return shell(a, d, col);
     }
 
+    /** One-per-row "feed" card: full-width photo on top. */
     public static View listCard(Activity a, Deal d) {
-        LinearLayout r = row(a);
-        r.setGravity(Gravity.TOP);
-        r.setPadding(dp(a, 10), dp(a, 10), dp(a, 10), dp(a, 10));
-        ImageView iv = new ImageView(a);
-        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        iv.setBackground(round(DIVIDER, dp(a, 8)));
-        iv.setClipToOutline(true);
-        r.addView(iv, lp(dp(a, 88), dp(a, 88)));
-        ImageLoader.get(a).load(d.image, iv, d.category, d.title);
+        LinearLayout col = col(a);
+        col.addView(photo(a, d, 0.62f), lp(MATCH, WRAP));
         LinearLayout info = col(a);
-        info.setPadding(dp(a, 12), 0, 0, 0);
+        info.setPadding(dp(a, 12), dp(a, 10), dp(a, 12), dp(a, 12));
         LinearLayout badges = row(a);
         badges.addView(storeBadge(a, d.store));
-        TextView off = offBadge(a, d.percentOff());
-        badges.addView(off, margins(lp(WRAP, WRAP), a, 6, 0, 0, 0));
+        TextView catT = tv(a, Cats.hi(d.category), 12, TEXT2, false);
+        catT.setPadding(dp(a, 8), 0, 0, 0);
+        badges.addView(catT);
         info.addView(badges);
-        info.addView(ellipsize(tv(a, d.title, 14, TEXT, false), 2), margins(lp(MATCH, WRAP), a, 0, 5, 0, 4));
-        info.addView(priceRow(a, d, 16));
-        r.addView(info, lpw(1));
-        return shell(a, d, r);
+        info.addView(ellipsize(tv(a, d.title, 15, TEXT, true), 2), margins(lp(MATCH, WRAP), a, 0, 6, 0, 4));
+        LinearLayout bottom = row(a);
+        LinearLayout left = col(a);
+        left.addView(priceRow(a, d, 18));
+        left.addView(tv(a, Deal.rupees(d.savings()) + " की बचत", 12, GREEN, true));
+        bottom.addView(left, lpw(1));
+        bottom.addView(quickBuy(a, d, 14), lp(dp(a, 110), WRAP));
+        info.addView(bottom, lp(MATCH, WRAP));
+        col.addView(info);
+        return shell(a, d, col);
     }
 
     /** Lays deals out two per row (grid) or one per row (list). */

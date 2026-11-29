@@ -1,10 +1,8 @@
 package app.bachatmela.deals;
 
 import android.app.Activity;
-import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -24,6 +22,7 @@ public class DetailActivity extends Activity {
     private Deal d;
     private ImageView favIcon;
     private TextView favText;
+    private LinearLayout cashBox;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -61,7 +60,8 @@ public class DetailActivity extends Activity {
         root.addView(sv, new LinearLayout.LayoutParams(MATCH, 0, 1));
 
         FrameLayout imgBox = new FrameLayout(this);
-        imgBox.setBackgroundColor(SURFACE);
+        imgBox.setBackground(round(SURFACE, dp(this, 16)));
+        imgBox.setClipToOutline(true);
         SquareImageView iv = new SquareImageView(this);
         imgBox.addView(iv, new FrameLayout.LayoutParams(MATCH, WRAP));
         ImageLoader.get(this).load(d.image, iv, d.category, d.title);
@@ -72,7 +72,7 @@ public class DetailActivity extends Activity {
         imgBox.addView(off, op);
         // keep the photo from taking the whole screen
         LinearLayout.LayoutParams ip = lp(MATCH, WRAP);
-        ip.setMargins(dp(this, 60), dp(this, 12), dp(this, 60), 0);
+        ip.setMargins(dp(this, 24), dp(this, 12), dp(this, 24), 0);
         col.addView(imgBox, ip);
 
         LinearLayout info = col(this);
@@ -100,6 +100,10 @@ public class DetailActivity extends Activity {
         save.setBackground(round(GREEN_LIGHT, dp(this, 10)));
         save.setPadding(dp(this, 12), dp(this, 10), dp(this, 12), dp(this, 10));
         info.addView(save, margins(lp(MATCH, WRAP), this, 0, 12, 0, 0));
+
+        cashBox = col(this);
+        info.addView(cashBox, margins(lp(MATCH, WRAP), this, 0, 10, 0, 0));
+        fillCashback();
 
         info.addView(tv(this, "विवरण · Description", 15, TEXT, true), margins(lp(WRAP, WRAP), this, 0, 16, 0, 4));
         TextView desc = tv(this, d.description, 14, TEXT, false);
@@ -162,21 +166,41 @@ public class DetailActivity extends Activity {
         favText.setText(on ? "सेव है" : "सेव करें");
     }
 
-    private void buy() {
-        if (d.link == null || d.link.isEmpty()) { Toast.makeText(this, "लिंक उपलब्ध नहीं", Toast.LENGTH_SHORT).show(); return; }
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(d.link));
-        i.addCategory(Intent.CATEGORY_BROWSABLE);
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try {
-            startActivity(i);
-        } catch (ActivityNotFoundException e) {
-            Toast.makeText(this, "इसे खोलने के लिए कोई ब्राउज़र नहीं मिला", Toast.LENGTH_LONG).show();
+    private void buy() { Buy.start(this, d); }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (cashBox != null) fillCashback();
+    }
+
+    /** Logged out: a teaser with an optional login button. Logged in: the estimated cashback in rupees. */
+    private void fillCashback() {
+        cashBox.removeAllViews();
+        if (d.cashbackPercent <= 0) return;
+        cashBox.setBackground(round(0xFFFFF4D6, dp(this, 10)));
+        cashBox.setPadding(dp(this, 12), dp(this, 10), dp(this, 12), dp(this, 10));
+        if (Fb.loggedIn(this)) {
+            cashBox.addView(tv(this, "अनुमानित कैशबैक: " + Deal.rupees(d.estCashback()) + "  (" + d.cashbackLabel() + ")", 15, 0xFF7A4B00, true));
+            cashBox.addView(tv(this, "यहीं से \"ख़रीदें\" दबाकर ऑर्डर करें। स्टोर से पक्का होने पर 30–60 दिन में वॉलेट में आएगा।", 12, 0xFF7A4B00, false),
+                    margins(lp(MATCH, WRAP), this, 0, 4, 0, 0));
+        } else {
+            LinearLayout r = row(this);
+            LinearLayout t = col(this);
+            t.addView(tv(this, d.cashbackLabel() + " — लगभग " + Deal.rupees(d.estCashback()) + " वापस", 15, 0xFF7A4B00, true));
+            t.addView(tv(this, "लॉगिन करके ख़रीदें तो कैशबैक मिलेगा। बिना लॉगिन भी ख़रीद सकते हैं।", 12, 0xFF7A4B00, false));
+            r.addView(t, lpw(1));
+            TextView lg = tv(this, "लॉगिन", 13, 0xFFFFFFFF, true);
+            lg.setPadding(dp(this, 14), dp(this, 7), dp(this, 14), dp(this, 8));
+            Ui.ripple(lg, ORANGE, dp(this, 16));
+            lg.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { PageActivity.open(DetailActivity.this, PageActivity.LOGIN); } });
+            r.addView(lg);
+            cashBox.addView(r, lp(MATCH, WRAP));
         }
     }
 
     private void share() {
         String text = d.title + "\n" + Deal.rupees(d.price) + " (MRP " + Deal.rupees(d.mrp) + ", " + d.percentOff() + "% छूट) — "
-                + d.store + "\n" + d.link + "\n\nबचत मेला ऐप पर मिली डील";
+                + d.store + "\n" + Buy.finalUrl(d, "share") + "\n\nबचत मेला ऐप पर मिली डील";
         Intent s = new Intent(Intent.ACTION_SEND);
         s.setType("text/plain");
         s.putExtra(Intent.EXTRA_SUBJECT, d.title);
