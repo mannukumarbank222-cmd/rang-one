@@ -63,6 +63,7 @@ public class DetailActivity extends Activity {
         imgBox.setBackground(round(SURFACE, dp(this, 16)));
         imgBox.setClipToOutline(true);
         SquareImageView iv = new SquareImageView(this);
+        iv.ratio = 0.7f;   // big, but leaves the price and cashback box on the first screen
         imgBox.addView(iv, new FrameLayout.LayoutParams(MATCH, WRAP));
         ImageLoader.get(this).load(d.image, iv, d.category, d.title);
         TextView off = offBadge(this, d.percentOff());

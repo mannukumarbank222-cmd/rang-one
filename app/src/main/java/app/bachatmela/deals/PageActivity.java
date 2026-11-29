@@ -658,8 +658,8 @@ public class PageActivity extends Activity {
         col.addView(top);
 
         col.addView(block("अस्वीकरण · Disclaimer",
-                "Bachat Mela ek deal finder aur price comparison app hai. Hum Amazon, Flipkart, Meesho, Myntra ya Ajio se jude nahi hain. Kuch links affiliate links hain; aapke kharidne par humein chhota commission mil sakta hai, jiska hissa hum cashback ke roop mein dete hain. Aapke liye daam nahi badhta.\n\n"
-                        + "बचत मेला एक डील खोजने और दाम तुलना करने वाला ऐप है। हम Amazon, Flipkart, Meesho, Myntra या Ajio से जुड़े नहीं हैं। सभी ब्रांड नाम उनके मालिकों के हैं। दाम बदल सकते हैं — ख़रीदने से पहले स्टोर पर अंतिम दाम ज़रूर देखें।",
+                "Bachat Mela ek deal finder aur price comparison app hai. Hum Meesho, Amazon, Flipkart, Myntra ya Ajio se jude nahi hain. Kuch links affiliate links hain; aapke kharidne par humein chhota commission mil sakta hai, jiska hissa hum cashback ke roop mein dete hain. Aapke liye daam nahi badhta.\n\n"
+                        + "बचत मेला एक डील खोजने और दाम तुलना करने वाला ऐप है। हम Meesho, Amazon, Flipkart, Myntra या Ajio से जुड़े नहीं हैं। सभी ब्रांड नाम उनके मालिकों के हैं। दाम बदल सकते हैं — ख़रीदने से पहले स्टोर पर अंतिम दाम ज़रूर देखें।",
                 CHIP));
         col.addView(block("प्राइवेसी नीति · Privacy",
                 "• डील्स देखने और ख़रीदने के लिए लॉगिन ज़रूरी नहीं। बिना लॉगिन हम कोई निजी डेटा नहीं लेते।\n"
