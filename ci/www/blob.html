@@ -1,0 +1,12 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blob test</title></head><body style="font-family:sans-serif;padding:16px">
+<h2>blob: video test</h2>
+<p>The video is fetched from <code>/api/video</code> (no file extension, like a web app) and played from a <code>blob:</code> URL.</p>
+<video id="v" controls muted playsinline style="width:100%;background:#000"></video>
+<p id="s">loading…</p>
+<script>
+fetch('/api/video?id=42').then(function(r){return r.blob()}).then(function(b){
+  var u=URL.createObjectURL(b);document.getElementById('v').src=u;
+  document.getElementById('s').textContent='src = '+u+' ('+b.size+' bytes, '+b.type+')';
+}).catch(function(e){document.getElementById('s').textContent='error '+e});
+</script></body></html>

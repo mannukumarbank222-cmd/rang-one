@@ -47,6 +47,38 @@ public final class WebJs {
             "scan();" +
             "})();";
 
+    /**
+     * Remembers where blob: URLs come from: wraps Response.blob() / XHR blob responses and URL.createObjectURL,
+     * and reports blob url -> real source url (or "mse" for MediaSource streams) to the bridge.
+     */
+    public static final String BLOB_HOOK =
+            "(function(){if(window.__rangBlobHook)return;window.__rangBlobHook=1;" +
+            "try{var W=new WeakMap();" +
+            "var ob=Response.prototype.blob;Response.prototype.blob=function(){var r=this;return ob.apply(this,arguments).then(function(b){try{if(r.url)W.set(b,r.url)}catch(e){}return b})};" +
+            "var os=XMLHttpRequest.prototype.send;XMLHttpRequest.prototype.send=function(){var x=this;try{x.addEventListener('load',function(){try{if(x.responseType=='blob'&&x.response)W.set(x.response,x.responseURL)}catch(e){}})}catch(e){}return os.apply(this,arguments)};" +
+            "var oc=URL.createObjectURL;URL.createObjectURL=function(o){var u=oc.apply(URL,arguments);" +
+            "try{var s=o&&W.get(o);if(s)" + BRIDGE + ".blobSource(u,String(s),o.type||'');" +
+            "else if(window.MediaSource&&o instanceof MediaSource)" + BRIDGE + ".blobSource(u,'mse','');" +
+            "else if(o&&o.type&&/^(video|audio)\\//.test(o.type))" + BRIDGE + ".blobSource(u,'',o.type);}catch(e){}return u};" +
+            "}catch(e){}})();";
+
+    /** Reads a blob: URL inside the page and sends it to the bridge in 512 KB base64 chunks. */
+    public static String blobFetch(String blobUrl, String token) {
+        String u = org.json.JSONObject.quote(blobUrl), t = org.json.JSONObject.quote(token);
+        return "(function(u,tk){var B=window." + BRIDGE + ";" +
+                "fetch(u).then(function(r){if(!r.ok&&r.status)throw new Error('HTTP '+r.status);return r.blob()}).then(function(b){" +
+                "if(!B.blobStart(tk,b.type||'',b.size))return;" +
+                "var CH=524288,off=0;" +
+                "function next(){if(off>=b.size){B.blobEnd(tk);return;}" +
+                "var fr=new FileReader();" +
+                "fr.onload=function(){var s=String(fr.result);var i=s.indexOf(',');off+=CH;if(B.blobChunk(tk,s.substring(i+1)))next();};" +
+                "fr.onerror=function(){B.blobFail(tk,'read error')};" +
+                "fr.readAsDataURL(b.slice(off,off+CH));}" +
+                "next();" +
+                "}).catch(function(e){B.blobFail(tk,String(e))});" +
+                "})(" + u + "," + t + ");";
+    }
+
     /** Returns "video|src" / "audio|src" for the media element under the last touch point, or "". */
     public static final String TOUCHED_MEDIA =
             "(function(){var p=window.__rangPt;if(!p)return '';" +
@@ -97,7 +129,9 @@ public final class WebJs {
         if (url == null) return "video";
         if (url.startsWith("blob:")) return "blob";
         String p = path(url);
-        if (p.endsWith(".m3u8") || p.endsWith(".mpd")) return "stream";
+        if (p.endsWith(".m3u8")) return "stream";
+        if (p.endsWith(".mpd")) return "dash";
+        if (url.contains("mpegurl") || url.contains("format=m3u8")) return "stream";
         if (AUDIO_EXT.matcher(p).matches()) return "audio";
         if ("audio".equals(hint)) return "audio";
         return "video";

@@ -118,8 +118,9 @@ public final class L {
         p("no_media", "No video found on this page yet. Start playing the video, then try again.", "इस पेज पर अभी कोई वीडियो नहीं मिला। पहले वीडियो चलाएँ, फिर दोबारा कोशिश करें।");
         p("k_video", "Video", "वीडियो");
         p("k_audio", "Audio", "ऑडियो");
-        p("k_stream", "Streaming video (cannot save)", "स्ट्रीमिंग वीडियो (सेव नहीं हो सकता)");
-        p("k_blob", "Protected stream (cannot save)", "सुरक्षित स्ट्रीम (सेव नहीं हो सकता)");
+        p("k_stream", "Streaming video (HLS)", "स्ट्रीमिंग वीडियो (HLS)");
+        p("k_dash", "DASH stream (cannot save)", "DASH स्ट्रीम (सेव नहीं हो सकता)");
+        p("k_blob", "Video playing on this page", "इस पेज पर चल रहा वीडियो");
         p("stream_title", "This video can't be saved", "यह वीडियो सेव नहीं हो सकता");
         p("stream_msg", "This video is streamed in small pieces (HLS / blob stream), so it cannot be saved as one file. Look for a direct MP4 link or the website's own download button.",
                 "यह वीडियो छोटे-छोटे टुकड़ों में स्ट्रीम होता है (HLS / blob स्ट्रीम), इसलिए इसे एक फ़ाइल के रूप में सेव नहीं किया जा सकता। सीधा MP4 लिंक या वेबसाइट का अपना डाउनलोड बटन देखें।");
@@ -131,6 +132,34 @@ public final class L {
         p("share_file", "Share file", "फ़ाइल शेयर करें");
         p("not_finished", "This download is not finished yet", "यह डाउनलोड अभी पूरा नहीं हुआ है");
         p("all_downloads", "All downloads", "सभी डाउनलोड");
+
+        // 4.9: blob and HLS video saving
+        p("save_video_q", "Save this video to Downloads?", "यह वीडियो डाउनलोड फ़ोल्डर में सेव करें?");
+        p("hls_info", "Streaming video (HLS). Rang One will download all its parts in the best quality and join them into one file.",
+                "स्ट्रीमिंग वीडियो (HLS)। Rang One सबसे अच्छी क्वालिटी में इसके सारे हिस्से डाउनलोड करके एक फ़ाइल बनाएगा।");
+        p("blob_info", "This video is playing inside the page. Rang One will copy it from the page and save it.",
+                "यह वीडियो पेज के अंदर चल रहा है। Rang One इसे पेज से कॉपी करके सेव करेगा।");
+        p("blob_reading", "Copying video from the page…", "पेज से वीडियो कॉपी हो रहा है…");
+        p("pick_source", "Choose the video to save", "सेव करने के लिए वीडियो चुनें");
+        p("cant_save_title", "Can't save this video", "यह वीडियो सेव नहीं हो सका");
+        p("cant_save_msg", "This video is streamed in small encrypted or live pieces (Media Source stream), and Rang One could not find a file or playlist behind it.\n\nTry this: play the video for a few seconds, then tap Download video again. If the website has its own Download button, use that.\n\nयह वीडियो छोटे-छोटे टुकड़ों (Media Source स्ट्रीम) में चलता है, और Rang One को इसके पीछे कोई फ़ाइल या प्लेलिस्ट नहीं मिली।\n\nऐसा करें: वीडियो को कुछ सेकंड चलाएँ, फिर दोबारा \"वीडियो डाउनलोड\" दबाएँ। अगर वेबसाइट पर अपना डाउनलोड बटन है, तो उसका इस्तेमाल करें।",
+                "यह वीडियो छोटे-छोटे टुकड़ों (Media Source स्ट्रीम) में चलता है, और Rang One को इसके पीछे कोई फ़ाइल या प्लेलिस्ट नहीं मिली।\n\nऐसा करें: वीडियो को कुछ सेकंड चलाएँ, फिर दोबारा \"वीडियो डाउनलोड\" दबाएँ। अगर वेबसाइट पर अपना डाउनलोड बटन है, तो उसका इस्तेमाल करें।\n\nThis video is streamed in small pieces (Media Source stream), and Rang One could not find a file or playlist behind it. Play it for a few seconds and tap Download video again, or use the website's own Download button.");
+        p("dash_msg", "This is a DASH stream (.mpd). Rang One can save HLS streams and normal video files, but not DASH yet.\n\nयह DASH स्ट्रीम (.mpd) है। Rang One HLS स्ट्रीम और सामान्य वीडियो फ़ाइलें सेव कर सकता है, DASH अभी नहीं।",
+                "यह DASH स्ट्रीम (.mpd) है। Rang One HLS स्ट्रीम और सामान्य वीडियो फ़ाइलें सेव कर सकता है, DASH अभी नहीं।\n\nThis is a DASH stream (.mpd). Rang One can save HLS streams and normal video files, but not DASH yet.");
+        p("dl_saved", "Saved in Downloads", "डाउनलोड में सेव हुआ");
+        p("dl_saved_downloads", "Saved in the Downloads folder", "डाउनलोड फ़ोल्डर में सेव हुआ");
+        p("dl_empty", "The video was empty, nothing was saved", "वीडियो खाली था, कुछ सेव नहीं हुआ");
+        p("dl_cancelled", "Download cancelled", "डाउनलोड रद्द किया गया");
+        p("dl_failed_net", "Download failed. Check your internet and try again.", "डाउनलोड असफल रहा। इंटरनेट जाँचें और दोबारा कोशिश करें।");
+        p("dl_encrypted", "This video is encrypted (DRM), so it can't be saved", "यह वीडियो एन्क्रिप्टेड (DRM) है, इसलिए सेव नहीं हो सकता");
+        p("dl_decrypt_failed", "This video could not be decrypted, so it can't be saved", "यह वीडियो डिक्रिप्ट नहीं हो सका, इसलिए सेव नहीं हो सकता");
+        p("dl_not_playlist", "This stream has no video parts to save", "इस स्ट्रीम में सेव करने लायक वीडियो नहीं है");
+        p("dl_forbidden", "The website refused the download (access denied)", "वेबसाइट ने डाउनलोड की अनुमति नहीं दी");
+        p("dl_parts", "part %d of %d", "हिस्सा %d / %d");
+        p("dl_cancel_q", "This video is still downloading. Stop it?", "यह वीडियो अभी डाउनलोड हो रहा है। रोकें?");
+        p("dl_stop", "Stop download", "डाउनलोड रोकें");
+        p("dl_keep", "Keep downloading", "चलने दें");
+        p("dl_in_folder", "Saved in the Downloads folder. Open it from your Files app.", "डाउनलोड फ़ोल्डर में सेव है। फ़ाइल ऐप से खोलें।");
 
         // 4.8: ad blocker
         p("adblock", "Ad blocker", "ऐड ब्लॉकर");

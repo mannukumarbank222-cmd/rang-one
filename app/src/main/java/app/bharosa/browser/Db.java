@@ -18,7 +18,7 @@ public final class Db extends SQLiteOpenHelper {
         return inst;
     }
 
-    private Db(Context c) { super(c, "rangone.db", null, 1); }
+    private Db(Context c) { super(c, "rangone.db", null, 2); }
 
     public static final class Item {
         public long id;
@@ -27,6 +27,11 @@ public final class Db extends SQLiteOpenHelper {
         public String extra; // file path for offline pages
         public long time;
         public long dmId;
+        // own (blob / HLS) downloads, dmId == -1
+        public String path;
+        public String mime;
+        public int state = -1;
+        public long bytes, total;
     }
 
     @Override
@@ -34,6 +39,7 @@ public final class Db extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE bookmarks(_id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, url TEXT UNIQUE, ts INTEGER)");
         db.execSQL("CREATE TABLE history(_id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, url TEXT, ts INTEGER)");
         db.execSQL("CREATE TABLE downloads(_id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, url TEXT, dm_id INTEGER, ts INTEGER)");
+        addOwnColumns(db);
         db.execSQL("CREATE TABLE offline(_id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, url TEXT, path TEXT, ts INTEGER)");
         db.execSQL("CREATE TABLE speeddial(_id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, url TEXT, pos INTEGER)");
         String[][] d = {
@@ -56,7 +62,18 @@ public final class Db extends SQLiteOpenHelper {
     }
 
     @Override
-    public void onUpgrade(SQLiteDatabase db, int o, int n) { }
+    public void onUpgrade(SQLiteDatabase db, int o, int n) {
+        if (o < 2) addOwnColumns(db);
+    }
+
+    /** 4.9: columns for videos saved by MediaSaver (blob / HLS). */
+    private static void addOwnColumns(SQLiteDatabase db) {
+        db.execSQL("ALTER TABLE downloads ADD COLUMN path TEXT");
+        db.execSQL("ALTER TABLE downloads ADD COLUMN mime TEXT");
+        db.execSQL("ALTER TABLE downloads ADD COLUMN state INTEGER DEFAULT -1");
+        db.execSQL("ALTER TABLE downloads ADD COLUMN bytes INTEGER DEFAULT 0");
+        db.execSQL("ALTER TABLE downloads ADD COLUMN total INTEGER DEFAULT 0");
+    }
 
     private static Item read(Cursor c, String extraCol, boolean dm) {
         Item it = new Item();
@@ -64,7 +81,15 @@ public final class Db extends SQLiteOpenHelper {
         it.title = c.getString(c.getColumnIndexOrThrow("title"));
         it.url = c.getString(c.getColumnIndexOrThrow("url"));
         if (extraCol != null) it.extra = c.getString(c.getColumnIndexOrThrow(extraCol));
-        if (dm) it.dmId = c.getLong(c.getColumnIndexOrThrow("dm_id"));
+        if (dm) {
+            it.dmId = c.getLong(c.getColumnIndexOrThrow("dm_id"));
+            int i;
+            if ((i = c.getColumnIndex("path")) >= 0) it.path = c.getString(i);
+            if ((i = c.getColumnIndex("mime")) >= 0) it.mime = c.getString(i);
+            if ((i = c.getColumnIndex("state")) >= 0 && !c.isNull(i)) it.state = c.getInt(i);
+            if ((i = c.getColumnIndex("bytes")) >= 0) it.bytes = c.getLong(i);
+            if ((i = c.getColumnIndex("total")) >= 0) it.total = c.getLong(i);
+        }
         int ti = c.getColumnIndex("ts");
         if (ti >= 0) it.time = c.getLong(ti);
         return it;
@@ -135,6 +160,29 @@ public final class Db extends SQLiteOpenHelper {
         v.put("dm_id", dmId);
         v.put("ts", System.currentTimeMillis());
         getWritableDatabase().insert("downloads", null, v);
+    }
+
+    /** A video saved by MediaSaver (not DownloadManager). Returns the row id. */
+    public synchronized long addOwnDownload(String title, String url) {
+        ContentValues v = new ContentValues();
+        v.put("title", title == null || title.isEmpty() ? L.t("dl_video") : title);
+        v.put("url", url);
+        v.put("dm_id", -1);
+        v.put("state", MediaSaver.RUNNING);
+        v.put("ts", System.currentTimeMillis());
+        return getWritableDatabase().insert("downloads", null, v);
+    }
+
+    /** Null / negative values are left unchanged. */
+    public synchronized void updateOwnDownload(long id, int state, long bytes, long total, String path, String mime, String title) {
+        ContentValues v = new ContentValues();
+        if (state >= 0) v.put("state", state);
+        if (bytes >= 0) v.put("bytes", bytes);
+        if (total >= 0) v.put("total", total);
+        if (path != null) v.put("path", path);
+        if (mime != null) v.put("mime", mime);
+        if (title != null) v.put("title", title);
+        if (v.size() > 0) getWritableDatabase().update("downloads", v, "_id=?", new String[]{String.valueOf(id)});
     }
 
     public void deleteDownload(long id) { getWritableDatabase().delete("downloads", "_id=?", new String[]{String.valueOf(id)}); }

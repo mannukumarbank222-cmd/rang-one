@@ -45,7 +45,7 @@ public class LibraryActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() {
         @Override public void run() {
-            if (mode == MODE_DOWNLOADS) { adapter.notifyDataSetChanged(); handler.postDelayed(this, 1500); }
+            if (mode == MODE_DOWNLOADS) { reload(); handler.postDelayed(this, 1500); }
         }
     };
 
@@ -159,7 +159,53 @@ public class LibraryActivity extends Activity {
         finish();
     }
 
+    /** {status as DownloadManager.STATUS_*, bytes done, bytes total, percent or -1}; works for both kinds of download. */
+    private long[] stat(Db.Item it) {
+        if (it.dmId >= 0) {
+            int[] st = status((DownloadManager) getSystemService(DOWNLOAD_SERVICE), it.dmId);
+            return new long[]{st[0], st[1], st[2], st[2] > 0 ? st[1] * 100L / st[2] : -1};
+        }
+        MediaSaver.Job j = MediaSaver.job(it.id);
+        if (j != null) return new long[]{DownloadManager.STATUS_RUNNING, j.bytes, j.total, j.percent()};
+        if (it.state == MediaSaver.DONE) return new long[]{DownloadManager.STATUS_SUCCESSFUL, it.bytes, it.total, 100};
+        return new long[]{it.state == MediaSaver.CANCELLED ? -2 : DownloadManager.STATUS_FAILED, it.bytes, it.total, -1};
+    }
+
+    /** Open / share a video saved by MediaSaver. */
+    private void ownAction(final Db.Item it, boolean share) {
+        if (MediaSaver.job(it.id) != null) {
+            new AlertDialog.Builder(this).setTitle(it.title).setMessage(L.t("dl_cancel_q"))
+                    .setPositiveButton(L.t("dl_stop"), new DialogInterface.OnClickListener() {
+                        @Override public void onClick(DialogInterface d, int w) { MediaSaver.cancel(it.id); }
+                    }).setNegativeButton(L.t("dl_keep"), null).show();
+            return;
+        }
+        if (it.state != MediaSaver.DONE) { toast(L.t("failed")); return; }
+        Uri u = MediaSaver.openUri(it.path);
+        if (u == null) { toast(L.t("dl_in_folder")); return; }
+        String mime = it.mime == null ? "video/*" : it.mime;
+        try {
+            Intent i;
+            if (share) {
+                i = new Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, u);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(Intent.createChooser(i, L.t("share_file")));
+            } else {
+                i = new Intent(Intent.ACTION_VIEW).setDataAndType(u, mime);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try { startActivity(i); }
+                catch (android.content.ActivityNotFoundException e) {
+                    // e.g. no player registered for video/mp2t: let the user pick any video player
+                    startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(u, "video/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+                }
+            }
+        } catch (Exception e) {
+            toast(L.t("cant_open"));
+        }
+    }
+
     private void openDownload(Db.Item it) {
+        if (it.dmId < 0) { ownAction(it, false); return; }
         DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
         int[] st = status(dm, it.dmId);
         if (st[0] != DownloadManager.STATUS_SUCCESSFUL) { toast(st[0] == DownloadManager.STATUS_FAILED || st[0] < 0 ? L.t("failed") : L.t("not_finished")); return; }
@@ -176,6 +222,7 @@ public class LibraryActivity extends Activity {
     }
 
     private void shareDownload(Db.Item it) {
+        if (it.dmId < 0) { ownAction(it, true); return; }
         DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
         if (status(dm, it.dmId)[0] != DownloadManager.STATUS_SUCCESSFUL) { toast(L.t("not_finished")); return; }
         try {
@@ -220,7 +267,15 @@ public class LibraryActivity extends Activity {
                         else if (mode == MODE_HISTORY) db.deleteHistory(it.id);
                         else if (mode == MODE_OFFLINE) db.deleteOffline(it);
                         else {
-                            try { ((DownloadManager) getSystemService(DOWNLOAD_SERVICE)).remove(it.dmId); } catch (Exception ignored) { }
+                            if (it.dmId >= 0) {
+                                try { ((DownloadManager) getSystemService(DOWNLOAD_SERVICE)).remove(it.dmId); } catch (Exception ignored) { }
+                            } else {
+                                MediaSaver.cancel(it.id);
+                                try {
+                                    if (it.path != null && it.path.startsWith("content://")) getContentResolver().delete(Uri.parse(it.path), null, null);
+                                    else if (it.path != null) new java.io.File(it.path).delete();
+                                } catch (Exception ignored) { }
+                            }
                             db.deleteDownload(it.id);
                         }
                         reload();
@@ -249,15 +304,16 @@ public class LibraryActivity extends Activity {
     private String subtitle(Db.Item it) {
         String when = DateUtils.getRelativeTimeSpanString(it.time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString();
         if (mode == MODE_DOWNLOADS) {
-            int[] st = status((DownloadManager) getSystemService(DOWNLOAD_SERVICE), it.dmId);
+            long[] st = stat(it);
             String s;
-            switch (st[0]) {
+            switch ((int) st[0]) {
                 case DownloadManager.STATUS_SUCCESSFUL: s = L.t("done") + " · " + Formatter.formatShortFileSize(this, st[2]); break;
                 case DownloadManager.STATUS_RUNNING:
                     s = L.t("running") + " · " + Formatter.formatShortFileSize(this, st[1])
-                            + (st[2] > 0 ? " / " + Formatter.formatShortFileSize(this, st[2]) + " · " + (st[1] * 100L / st[2]) + "%" : ""); break;
+                            + (st[2] > 0 ? " / " + Formatter.formatShortFileSize(this, st[2]) : "") + (st[3] >= 0 ? " · " + st[3] + "%" : ""); break;
                 case DownloadManager.STATUS_PENDING: s = L.t("pending"); break;
                 case DownloadManager.STATUS_PAUSED: s = L.t("paused"); break;
+                case -2: s = L.t("dl_cancelled"); break;
                 default: s = L.t("failed");
             }
             return s + " · " + Ui.hostOf(it.url);
@@ -282,7 +338,7 @@ public class LibraryActivity extends Activity {
             View lead;
             if (mode == MODE_DOWNLOADS || mode == MODE_OFFLINE) {
                 ImageView iv = new ImageView(LibraryActivity.this);
-                iv.setImageResource(mode == MODE_DOWNLOADS ? (isMediaName(it.title) ? R.drawable.ic_video : R.drawable.ic_download) : R.drawable.ic_save);
+                iv.setImageResource(mode == MODE_DOWNLOADS ? (isMediaName(it.title) || it.dmId < 0 ? R.drawable.ic_video : R.drawable.ic_download) : R.drawable.ic_save);
                 iv.setColorFilter(Ui.accent);
                 int ip = Ui.dp(LibraryActivity.this, 9);
                 iv.setPadding(ip, ip, ip, ip);
@@ -299,12 +355,12 @@ public class LibraryActivity extends Activity {
             tx.addView(Ui.single(LibraryActivity.this, it.title, 15, Ui.text, false));
             tx.addView(Ui.single(LibraryActivity.this, subtitle(it), 12, Ui.text2, false));
             if (mode == MODE_DOWNLOADS) {
-                int[] st = status((DownloadManager) getSystemService(DOWNLOAD_SERVICE), it.dmId);
+                long[] st = stat(it);
                 if (st[0] == DownloadManager.STATUS_RUNNING || st[0] == DownloadManager.STATUS_PENDING || st[0] == DownloadManager.STATUS_PAUSED) {
                     ProgressBar pb = new ProgressBar(LibraryActivity.this, null, android.R.attr.progressBarStyleHorizontal);
                     pb.setMax(100);
-                    pb.setIndeterminate(st[2] <= 0);
-                    if (st[2] > 0) pb.setProgress((int) (st[1] * 100L / st[2]));
+                    pb.setIndeterminate(st[3] < 0);
+                    if (st[3] >= 0) pb.setProgress((int) st[3]);
                     pb.setProgressTintList(android.content.res.ColorStateList.valueOf(Ui.accent));
                     LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, Ui.dp(LibraryActivity.this, 6));
                     plp.topMargin = Ui.dp(LibraryActivity.this, 4);

@@ -21,6 +21,10 @@ public final class Tab {
 
     /** Media found on the current page: url -> {url, kind, label}. Touched on the UI thread only. */
     public final LinkedHashMap<String, String[]> media = new LinkedHashMap<>();
+    /** Media files seen on the network for the current page, oldest first: url -> page url (referer). Network + UI threads. */
+    public final java.util.Map<String, String> net = java.util.Collections.synchronizedMap(new LinkedHashMap<String, String>());
+    /** blob: url -> real source url ("mse" for a MediaSource stream), reported by WebJs.BLOB_HOOK. */
+    public final java.util.concurrent.ConcurrentHashMap<String, String> blobSrc = new java.util.concurrent.ConcurrentHashMap<>();
     /** User hid the floating download button for this page. */
     public boolean mediaHidden;
     /** Ads / trackers blocked on the current page (updated from the network thread). */

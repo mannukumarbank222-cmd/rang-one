@@ -1,0 +1,13 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Capture test</title></head><body style="font-family:sans-serif;padding:16px">
+<h2>network capture test</h2>
+<p>The mp4 is loaded with XHR as an ArrayBuffer, wrapped in a Blob, played from a <code>blob:</code> URL and the blob URL is then revoked, so it can't be read back. Rang One must fall back to the real network URL.</p>
+<video id="v" controls muted playsinline style="width:100%;background:#000"></video>
+<p id="s">loading…</p>
+<script>
+var x=new XMLHttpRequest();x.open('GET','/media/clip.mp4?sig=abc123');x.responseType='arraybuffer';
+x.onload=function(){var b=new Blob([x.response],{type:'video/mp4'});var u=URL.createObjectURL(b);var v=document.getElementById('v');
+  v.src=u;v.addEventListener('loadeddata',function(){URL.revokeObjectURL(u);document.getElementById('s').textContent='revoked '+u;});
+  setTimeout(function(){try{URL.revokeObjectURL(u)}catch(e){};document.getElementById('s').textContent='revoked '+u;},1500);};
+x.send();
+</script></body></html>

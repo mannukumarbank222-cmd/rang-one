@@ -6,7 +6,7 @@ A=$P/.MainActivity
 mkdir -p shots
 shot() { sleep ${2:-3}; adb exec-out screencap -p > shots/$1.png; }
 crashcheck() { adb logcat -d -b crash > shots/crash_$1.txt 2>&1; }
-adb install -r RangOne_v4.8.apk
+adb install -r RangOne_v4.9.apk
 adb shell pm list packages | grep $P
 adb shell dumpsys package $P | grep -E "versionName|versionCode|permission" > shots/dumpsys.txt
 adb shell wm size; adb shell wm density
@@ -103,4 +103,8 @@ shot extra_settings 3
 crashcheck 3
 adb logcat -d > shots/logcat.txt 2>&1
 ls -la shots
-exit 0
+# 4.9: blob / HLS / network-capture video download tests
+bash ci/dltest.sh
+rc=$?
+ls -la shots
+exit $rc

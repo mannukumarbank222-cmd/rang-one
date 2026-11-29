@@ -88,6 +88,7 @@ public class MainActivity extends Activity {
     static final String ACTION_BOOKMARKS = "app.bharosa.browser.BOOKMARKS";
     static final String ACTION_SHOW_TABS = "app.bharosa.browser.SHOW_TABS";
     static final String ACTION_HISTORY = "app.bharosa.browser.HISTORY";
+    static final String ACTION_DOWNLOADS = "app.bharosa.browser.DOWNLOADS";
     static final String EXTRA_OFFLINE_PATH = "offline_path";
     static final String EXTRA_TITLE = "title";
 
@@ -120,6 +121,16 @@ public class MainActivity extends Activity {
     private LinearLayout mediaFab;
     private TextView mediaFabText;
     private Runnable pendingDownload;
+    /** blob: saves waiting for the page: token -> request. */
+    private final java.util.concurrent.ConcurrentHashMap<String, BlobReq> blobReqs = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static final class BlobReq {
+        final Tab tab;
+        final String url, title;
+        volatile MediaSaver.Job job;
+
+        BlobReq(Tab tab, String url, String title) { this.tab = tab; this.url = url; this.title = title; }
+    }
 
     // ------------------------------------------------------------------ lifecycle
 
@@ -220,6 +231,8 @@ public class MainActivity extends Activity {
             openLibrary(LibraryActivity.MODE_HISTORY);
         } else if (ACTION_SHOW_TABS.equals(a)) {
             showTabs();
+        } else if (ACTION_DOWNLOADS.equals(a)) {
+            openLibrary(LibraryActivity.MODE_DOWNLOADS);
         }
     }
 
@@ -1161,7 +1174,7 @@ public class MainActivity extends Activity {
 
     private void injectMediaScan(Tab t) {
         if (t.web == null || t.offlineView || !Prefs.js(this)) return;
-        t.web.evaluateJavascript(WebJs.MEDIA_SCAN, null);
+        t.web.evaluateJavascript(WebJs.BLOB_HOOK + WebJs.MEDIA_SCAN, null);
     }
 
     /** Called on the UI thread for every media URL found on a tab's page. */
@@ -1169,10 +1182,6 @@ public class MainActivity extends Activity {
         if (url == null || url.isEmpty() || t.media.containsKey(url) || t.media.size() >= 40) return;
         if (url.startsWith("data:") || url.startsWith("javascript:")) return;
         String kind = WebJs.kindOf(url, hint);
-        if ("blob".equals(kind)) {
-            // one entry is enough to explain that the stream can't be saved
-            for (String[] m : t.media.values()) if ("blob".equals(m[1])) return;
-        }
         t.media.put(url, new String[]{url, kind, label == null ? "" : label});
         if (t == cur) updateMediaFab();
     }
@@ -1189,6 +1198,56 @@ public class MainActivity extends Activity {
                 @Override public void run() { if (tabs.contains(tab)) addMedia(tab, url, kind, label); }
             });
         }
+
+        /** blob: url -> where its data came from (WebJs.BLOB_HOOK). */
+        @JavascriptInterface
+        public void blobSource(String blobUrl, String src, String type) {
+            if (blobUrl == null || !blobUrl.startsWith("blob:") || tab.blobSrc.size() > 200) return;
+            if (src != null && (src.startsWith("http") || "mse".equals(src))) tab.blobSrc.put(blobUrl, src);
+        }
+
+        /** The page fetched the blob for a save we asked for. Returns false to stop. */
+        @JavascriptInterface
+        public boolean blobStart(String token, String type, double size) {
+            final BlobReq r = blobReqs.get(token);
+            if (r == null || r.tab != tab) return false;
+            if (size <= 0) { blobFail(token, "empty"); return false; }
+            MediaSaver.Job j = MediaSaver.blobStart(MainActivity.this, r.title, r.url, type, (long) size);
+            if (j == null) { blobReqs.remove(token); toastUi(L.t("download_failed")); return false; }
+            r.job = j;
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean blobChunk(String token, String b64) {
+            BlobReq r = blobReqs.get(token);
+            if (r == null || r.job == null || r.tab != tab) return false;
+            if (!MediaSaver.blobChunk(MainActivity.this, r.job, b64)) { blobReqs.remove(token); return false; }
+            return true;
+        }
+
+        @JavascriptInterface
+        public void blobEnd(String token) {
+            BlobReq r = blobReqs.remove(token);
+            if (r == null || r.job == null || r.tab != tab) return;
+            MediaSaver.blobEnd(MainActivity.this, r.job, r.title);
+        }
+
+        /** fetch(blob:) failed, usually a MediaSource stream: fall back to the files seen on the network. */
+        @JavascriptInterface
+        public void blobFail(String token, final String why) {
+            final BlobReq r = blobReqs.remove(token);
+            if (r == null || r.tab != tab) return;
+            android.util.Log.i(MediaSaver.TAG, "blob fetch failed: " + why);
+            if (r.job != null) { MediaSaver.fail(MainActivity.this, r.job, new java.io.IOException(why)); return; }
+            runOnUiThread(new Runnable() {
+                @Override public void run() { if (tabs.contains(r.tab)) saveFromNetwork(r.tab, r.url); }
+            });
+        }
+    }
+
+    private void toastUi(final String s) {
+        runOnUiThread(new Runnable() { @Override public void run() { toast(s); } });
     }
 
     private void createWeb(final Tab t) {
@@ -1219,6 +1278,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPageCommitVisible(WebView view, String url) {
                 if (nightCss()) injectNight(t);
+                if (!t.offlineView && Prefs.js(MainActivity.this)) view.evaluateJavascript(WebJs.BLOB_HOOK, null);
             }
 
             @Override
@@ -1241,6 +1301,8 @@ public class MainActivity extends Activity {
                     t.url = url;
                 }
                 t.media.clear();
+                t.net.clear();
+                t.blobSrc.clear();
                 t.mediaHidden = false;
                 t.blocked.set(0);
                 if (t == cur) {
@@ -1330,7 +1392,8 @@ public class MainActivity extends Activity {
         });
         w.setDownloadListener(new DownloadListener() {
             @Override public void onDownloadStart(String url, String ua, String cd, String mime, long len) {
-                if (url != null && (url.startsWith("blob:") || url.startsWith("data:"))) { showStreamInfo(null); return; }
+                if (url != null && url.startsWith("blob:")) { saveBlob(t, url); return; }
+                if (url != null && url.startsWith("data:")) { showStreamInfo(null); return; }
                 askDownload(t, url, ua, cd, mime, len, t.url);
             }
         });
@@ -1347,10 +1410,21 @@ public class MainActivity extends Activity {
 
     /** Network-thread check: is this sub-request a video / audio file? */
     private void detectMediaRequest(final Tab t, final String url, String host, Map<String, String> headers) {
-        if (host != null && (host.endsWith("googlevideo.com") || host.endsWith("youtube.com"))) return; // segmented streams
+        if (isYouTube(host) || isYouTube(Ui.hostOf(t.url))) return; // never download from YouTube
         String p = WebJs.path(url);
         if (WebJs.SEGMENT_EXT.matcher(p).matches()) return;
         boolean media = WebJs.MEDIA_EXT.matcher(p).matches();
+        if (!media && !WebJs.NON_MEDIA_EXT.matcher(p).matches()) {
+            String lu = url.toLowerCase(Locale.ROOT);
+            media = lu.contains("mime=video") || lu.contains("mime=audio") || lu.contains("mime_type=video") || lu.contains("content-type=video")
+                    || lu.contains("mpegurl");
+            if (!media && headers != null) for (Map.Entry<String, String> e : headers.entrySet()) {
+                if ("accept".equalsIgnoreCase(e.getKey()) && e.getValue() != null) {
+                    String a = e.getValue().toLowerCase(Locale.ROOT);
+                    if (a.startsWith("video/") || a.startsWith("audio/") || a.contains("mpegurl")) media = true;
+                }
+            }
+        }
         if (!media && headers != null && !WebJs.NON_MEDIA_EXT.matcher(p).matches()) {
             // <video>/<audio> elements fetch their file with a Range request
             boolean range = false;
@@ -1359,6 +1433,7 @@ public class MainActivity extends Activity {
             media = range && last.indexOf('.') < 0 && last.length() > 0;
         }
         if (!media) return;
+        if (t.net.size() < 100) t.net.put(url, t.url);
         runOnUiThread(new Runnable() {
             @Override public void run() { if (tabs.contains(t)) addMedia(t, url, "", ""); }
         });
@@ -1482,7 +1557,8 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------ downloads & offline
 
     private void askDownload(final Tab t, final String url, final String ua, final String cd, final String mime, long len, final String referer) {
-        if (url != null && (url.startsWith("blob:") || url.startsWith("data:"))) { showStreamInfo(null); return; }
+        if (url != null && url.startsWith("blob:")) { saveBlob(t, url); return; }
+        if (url != null && url.startsWith("data:")) { showStreamInfo(null); return; }
         if (url == null || !(url.startsWith("http://") || url.startsWith("https://"))) {
             toast(L.t("download_failed"));
             return;
@@ -1574,10 +1650,10 @@ public class MainActivity extends Activity {
             new AlertDialog.Builder(this).setTitle(L.t("dl_video")).setMessage(L.t("no_media")).setPositiveButton(L.t("ok"), null).show();
             return;
         }
-        // saveable files first, streams last
+        // real files first, then HLS streams, then videos playing from blob: urls, DASH last
         final ArrayList<String[]> items = new ArrayList<>();
-        for (String[] m : t.media.values()) if ("video".equals(m[1]) || "audio".equals(m[1])) items.add(m);
-        for (String[] m : t.media.values()) if (!"video".equals(m[1]) && !"audio".equals(m[1])) items.add(m);
+        String[] order = {"video", "audio", "stream", "blob", "dash"};
+        for (String k : order) for (String[] m : t.media.values()) if (k.equals(m[1])) items.add(m);
         CharSequence[] labels = new CharSequence[items.size()];
         for (int i = 0; i < items.size(); i++) labels[i] = mediaLabel(items.get(i));
         new AlertDialog.Builder(this).setTitle(L.t("media_found")).setItems(labels, new DialogInterface.OnClickListener() {
@@ -1587,8 +1663,13 @@ public class MainActivity extends Activity {
 
     private String mediaLabel(String[] m) {
         String kind = m[1];
-        String head = "audio".equals(kind) ? L.t("k_audio") : "stream".equals(kind) ? L.t("k_stream") : "blob".equals(kind) ? L.t("k_blob") : L.t("k_video");
-        if ("blob".equals(kind)) return head;
+        String head = "audio".equals(kind) ? L.t("k_audio") : "stream".equals(kind) ? L.t("k_stream") : "dash".equals(kind) ? L.t("k_dash")
+                : "blob".equals(kind) ? L.t("k_blob") : L.t("k_video");
+        if ("blob".equals(kind)) {
+            int n = 0, idx = 0;
+            for (String[] o : cur.media.values()) if ("blob".equals(o[1])) { n++; if (o == m) idx = n; }
+            return n > 1 ? head + " " + idx : head;
+        }
         String p = WebJs.path(m[0]);
         String file = p.substring(p.lastIndexOf('/') + 1);
         if (m[2] != null && !m[2].isEmpty()) file = m[2];
@@ -1600,7 +1681,10 @@ public class MainActivity extends Activity {
     private void mediaActions(final Tab t, final String[] m) {
         final String url = m[0];
         final String kind = m[1];
-        if ("blob".equals(kind) || "stream".equals(kind)) { showStreamInfo("stream".equals(kind) ? url : null); return; }
+        if (isYouTube(Ui.hostOf(t.url)) || isYouTube(Ui.hostOf(url))) { showStreamInfo(null); return; }
+        if ("blob".equals(kind)) { saveBlob(t, url); return; }
+        if ("dash".equals(kind)) { infoDialog(L.t("cant_save_title"), L.t("dash_msg"), url); return; }
+        if ("stream".equals(kind)) { askHls(t, url); return; }
         final String name = WebJs.fileName(t.title, url, kind);
         new AlertDialog.Builder(this).setTitle("audio".equals(kind) ? L.t("k_audio") : L.t("dl_video")).setMessage(name + "\n\n" + Ui.hostOf(url))
                 .setPositiveButton(L.t("download"), new DialogInterface.OnClickListener() {
@@ -1618,7 +1702,133 @@ public class MainActivity extends Activity {
                 }).show();
     }
 
-    /** Explains why HLS / blob streams can't be saved as one file. */
+    static boolean isYouTube(String host) {
+        if (host == null) return false;
+        String h = host.toLowerCase(Locale.ROOT);
+        return h.equals("youtube.com") || h.endsWith(".youtube.com") || h.equals("youtu.be") || h.endsWith("googlevideo.com")
+                || h.endsWith("youtube-nocookie.com") || h.endsWith("ytimg.com");
+    }
+
+    private void infoDialog(String title, String msg, final String copyUrl) {
+        AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle(title).setMessage(msg).setPositiveButton(L.t("ok"), null);
+        if (copyUrl != null) b.setNeutralButton(L.t("copy_video_link"), new DialogInterface.OnClickListener() {
+            @Override public void onClick(DialogInterface d, int w) { copy(copyUrl); }
+        });
+        b.show();
+    }
+
+    /** Saves a video that plays from a blob: url by reading it inside the page; falls back to network-captured files. */
+    private void saveBlob(final Tab t, final String blobUrl) {
+        if (t.web == null || isYouTube(Ui.hostOf(t.url))) { showStreamInfo(null); return; }
+        String src = t.blobSrc.get(blobUrl);
+        if ("mse".equals(src) || !Prefs.js(this)) { saveFromNetwork(t, blobUrl); return; }
+        new AlertDialog.Builder(this).setTitle(L.t("save_video_q")).setMessage(L.t("blob_info"))
+                .setPositiveButton(L.t("download"), new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        withDownloadPermission(new Runnable() {
+                            @Override public void run() {
+                                if (t.web == null) return;
+                                String token = Long.toHexString(new java.security.SecureRandom().nextLong());
+                                blobReqs.put(token, new BlobReq(t, blobUrl, t.title));
+                                toast(L.t("blob_reading"));
+                                t.web.evaluateJavascript(WebJs.blobFetch(blobUrl, token), null);
+                            }
+                        });
+                    }
+                }).setNegativeButton(L.t("cancel"), null).show();
+    }
+
+    /** Real network sources for a page whose video plays from a blob: url. Best first. */
+    private ArrayList<String> networkCandidates(Tab t, String blobUrl) {
+        ArrayList<String> out = new ArrayList<>();
+        String src = blobUrl == null ? null : t.blobSrc.get(blobUrl);
+        if (src != null && src.startsWith("http") && !isYouTube(Ui.hostOf(src))) out.add(src);
+        ArrayList<String> net;
+        synchronized (t.net) { net = new ArrayList<>(t.net.keySet()); }
+        // direct files, newest first
+        for (int i = net.size() - 1; i >= 0; i--) {
+            String u = net.get(i);
+            String k = WebJs.kindOf(u, "");
+            if (("video".equals(k) || "audio".equals(k)) && !out.contains(u)) out.add(u);
+        }
+        // HLS playlists, oldest first (the master playlist is requested before its variants)
+        for (String u : net) if ("stream".equals(WebJs.kindOf(u, "")) && !out.contains(u)) out.add(u);
+        return out;
+    }
+
+    private void saveFromNetwork(final Tab t, String blobUrl) {
+        final ArrayList<String> c = networkCandidates(t, blobUrl);
+        if (c.isEmpty()) {
+            boolean dash = false;
+            synchronized (t.net) { for (String u : t.net.keySet()) if ("dash".equals(WebJs.kindOf(u, ""))) dash = true; }
+            infoDialog(L.t("cant_save_title"), dash ? L.t("dash_msg") : L.t("cant_save_msg"), null);
+            return;
+        }
+        if (c.size() == 1) { startCandidate(t, c.get(0)); return; } // the user already said Download
+        CharSequence[] labels = new CharSequence[c.size()];
+        for (int i = 0; i < c.size(); i++) {
+            String u = c.get(i);
+            String k = WebJs.kindOf(u, "");
+            String p = WebJs.path(u);
+            String file = p.substring(p.lastIndexOf('/') + 1);
+            if (file.length() > 48) file = file.substring(0, 45) + "…";
+            labels[i] = ("stream".equals(k) ? L.t("k_stream") : "audio".equals(k) ? L.t("k_audio") : L.t("k_video"))
+                    + (file.isEmpty() ? "" : " · " + file) + "\n" + Ui.hostOf(u);
+        }
+        new AlertDialog.Builder(this).setTitle(L.t("pick_source")).setItems(labels, new DialogInterface.OnClickListener() {
+            @Override public void onClick(DialogInterface d, int w) { saveCandidate(t, c.get(w)); }
+        }).setNegativeButton(L.t("cancel"), null).show();
+    }
+
+    /** Starts saving a network source without asking again. */
+    private void startCandidate(final Tab t, final String url) {
+        final String kind = WebJs.kindOf(url, "");
+        final String referer = t.net.containsKey(url) ? t.net.get(url) : t.url;
+        final String ua = t.web != null ? t.web.getSettings().getUserAgentString() : null;
+        final String title = t.title;
+        withDownloadPermission(new Runnable() {
+            @Override public void run() {
+                if ("stream".equals(kind)) MediaSaver.startHls(MainActivity.this, url, title, MediaSaver.headers(ua, referer), !t.incognito);
+                else startDownload(t, url, ua, null, WebJs.fileName(title, url, kind), referer);
+            }
+        });
+    }
+
+    private void saveCandidate(final Tab t, final String url) {
+        final String kind = WebJs.kindOf(url, "");
+        if ("stream".equals(kind)) { askHls(t, url); return; }
+        final String referer = t.net.containsKey(url) ? t.net.get(url) : t.url;
+        final String name = WebJs.fileName(t.title, url, kind);
+        new AlertDialog.Builder(this).setTitle(L.t("save_video_q")).setMessage(name + "\n\n" + Ui.hostOf(url))
+                .setPositiveButton(L.t("download"), new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        withDownloadPermission(new Runnable() {
+                            @Override public void run() { startDownload(t, url, null, null, name, referer); }
+                        });
+                    }
+                }).setNegativeButton(L.t("cancel"), null).show();
+    }
+
+    /** HLS (.m3u8): confirm, then MediaSaver downloads and joins the parts. */
+    private void askHls(final Tab t, final String url) {
+        if (isYouTube(Ui.hostOf(url)) || isYouTube(Ui.hostOf(t.url))) { showStreamInfo(null); return; }
+        final String referer = t.net.containsKey(url) ? t.net.get(url) : t.url;
+        final String ua = t.web != null ? t.web.getSettings().getUserAgentString() : null;
+        final String title = t.title;
+        new AlertDialog.Builder(this).setTitle(L.t("save_video_q")).setMessage(L.t("hls_info") + "\n\n" + Ui.hostOf(url))
+                .setPositiveButton(L.t("download"), new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        withDownloadPermission(new Runnable() {
+                            @Override public void run() { MediaSaver.startHls(MainActivity.this, url, title, MediaSaver.headers(ua, referer), !t.incognito); }
+                        });
+                    }
+                })
+                .setNeutralButton(L.t("copy_video_link"), new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) { copy(url); }
+                }).setNegativeButton(L.t("cancel"), null).show();
+    }
+
+    /** Explains why a stream can't be saved (kept for YouTube, which Rang One never downloads). */
     private void showStreamInfo(final String copyUrl) {
         AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle(L.t("stream_title")).setMessage(L.t("stream_msg"))
                 .setPositiveButton(L.t("ok"), null);
