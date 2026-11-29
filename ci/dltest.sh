@@ -92,7 +92,8 @@ check "HLS AES key IV.ts" 19 h264
 check "HLS AES seq IV.ts" 29 h264
 check "HLS fMP4.mp4" 19 h264
 check "HLS byterange.ts" 11 h264
-grep -i "FATAL\|AndroidRuntime" shots/crash_dl.txt && { echo "FAIL crash" >> $RES; fail=1; }
+# only crashes of Rang One count (uiautomator itself sometimes dies with "Bad file descriptor")
+grep -q "Process: $P" shots/crash_dl.txt && { echo "FAIL app crash" >> $RES; fail=1; }
 rm -rf shots/files
 cat $RES
 exit $fail
