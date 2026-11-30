@@ -12,4 +12,16 @@
   <item name="f_err" type="id" />
   <item name="b_submit" type="id" />
   <item name="b_withdraw" type="id" />
+  <item name="f_link" type="id" />
+  <item name="f_title" type="id" />
+  <item name="f_price" type="id" />
+  <item name="f_mrp" type="id" />
+  <item name="f_imgurl" type="id" />
+  <item name="f_cashback" type="id" />
+  <item name="f_desc" type="id" />
+  <item name="f_status" type="id" />
+  <item name="b_fetch" type="id" />
+  <item name="b_gallery" type="id" />
+  <item name="b_save" type="id" />
+  <item name="b_add_deal" type="id" />
 </resources>

@@ -182,6 +182,27 @@ public final class Fb {
         return name.substring(name.lastIndexOf('/') + 1);
     }
 
+    /** Deletes a document (admin only for deals/*). */
+    public static void deleteDoc(Context c, String path) throws Exception {
+        http("DELETE", FS + "/" + path, null, null, bearer(c));
+    }
+
+    /** Lists a publicly readable collection without a login (API key only). */
+    public static List<Map<String, Object>> listPublic(String collection) throws Exception {
+        List<Map<String, Object>> out = new ArrayList<>();
+        String pageToken = null;
+        for (int page = 0; page < 10; page++) {
+            String url = FS + "/" + collection + "?pageSize=300&key=" + API_KEY
+                    + (pageToken != null ? "&pageToken=" + URLEncoder.encode(pageToken, "UTF-8") : "");
+            JSONObject r = new JSONObject(http("GET", url, null, null, null));
+            JSONArray docs = r.optJSONArray("documents");
+            if (docs != null) for (int i = 0; i < docs.length(); i++) out.add(decodeDoc(docs.getJSONObject(i)));
+            pageToken = r.optString("nextPageToken", "");
+            if (pageToken.isEmpty()) break;
+        }
+        return out;
+    }
+
     /**
      * Updates only the given fields of an existing document. Uses documents:commit (a POST with an update write and
      * an updateMask) because HttpURLConnection cannot send PATCH.

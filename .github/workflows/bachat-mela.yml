@@ -7,6 +7,22 @@ on:
 permissions:
   contents: write
 jobs:
+  extractor-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Extractor JVM test against local HTML (localhost fixture server)
+        run: |
+          python3 ci/extractor/server.py 8765 &
+          sleep 2
+          mkdir -p out
+          javac -encoding UTF-8 -d out app/src/main/java/app/bachatmela/deals/Extractor.java ci/extractor/ExtractorCheck.java
+          java -cp out app.bachatmela.deals.ExtractorCheck 8765 | tee extractor-test.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: extractor-test, path: extractor-test.txt }
   build:
     runs-on: ubuntu-latest
     steps:
@@ -20,9 +36,9 @@ jobs:
         env:
           KS_PATH: ${{ runner.temp }}/bharosa.keystore
           KS_PASS: ${{ secrets.KEYSTORE_PASS }}
-      - run: cp app/build/outputs/apk/release/app-release.apk BachatMela_v1.1.apk
+      - run: cp app/build/outputs/apk/release/app-release.apk BachatMela_v1.2.apk
       - uses: actions/upload-artifact@v4
-        with: { name: apk, path: BachatMela_v1.1.apk }
+        with: { name: apk, path: BachatMela_v1.2.apk }
   shots:
     needs: build
     runs-on: ubuntu-latest
@@ -48,8 +64,8 @@ jobs:
         if: always()
         with: { name: shots, path: shots/ }
   release:
-    needs: [build, shots]
-    if: always() && needs.build.result == 'success'
+    needs: [extractor-test, build, shots]
+    if: always() && needs.build.result == 'success' && needs.extractor-test.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -57,16 +73,21 @@ jobs:
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with: { name: shots, path: shots }
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { name: extractor-test }
       - run: |
           ls -R
           if [ -d shots ]; then (cd shots && zip -r ../screenshots.zip .); else touch screenshots.zip; fi
+          [ -f extractor-test.txt ] || echo "no extractor log" > extractor-test.txt
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: bachat-mela-v1.1-build-${{ github.run_number }}
+          tag_name: bachat-mela-v1.2-build-${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: Bachat Mela 1.1 build ${{ github.run_number }}
-          body: "Bachat Mela (app.bachatmela.deals) 1.1 (versionCode 2) — cashback wallet (Firebase), Meesho-first deals, store-app Buy. Signed release APK + emulator screenshots."
+          name: Bachat Mela 1.2 build ${{ github.run_number }}
+          body: "Bachat Mela (app.bachatmela.deals) 1.2 (versionCode 3) — 33 real products with real photos (Meesho first), owner adds deals in the app (Share → Bachat Mela, auto photo/name/price), Firestore deals, price-only when no MRP. Signed release APK + emulator screenshots + Extractor test log."
           files: |
-            BachatMela_v1.1.apk
+            BachatMela_v1.2.apk
             screenshots.zip
+            extractor-test.txt
           make_latest: false

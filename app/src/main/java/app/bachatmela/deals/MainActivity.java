@@ -64,10 +64,18 @@ public class MainActivity extends Activity {
         handleIntent(i);
     }
 
+    private int shownVersion = -1;
+
     @Override protected void onResume() {
         super.onResume();
         // favourites may have changed in the detail screen; login state may have changed in a page
         if (tab == FAVS || tab == WALLET || tab == ACCOUNT) show(tab);
+        // the owner may have added / changed a deal in the admin screens
+        else if (tab == HOME && shownVersion != -1 && shownVersion != DealRepo.version()) renderDeals();
+    }
+
+    private View.OnClickListener addDeal() {
+        return new View.OnClickListener() { public void onClick(View v) { AddDealActivity.open(MainActivity.this, null); } };
     }
 
     /** Extras let the CI screenshot script jump to a screen: tab, cat, store, q, deal, fav. */
@@ -358,6 +366,7 @@ public class MainActivity extends Activity {
     }
 
     private void renderDeals() {
+        shownVersion = DealRepo.version();
         if (dealsBox == null || tab != HOME) return;
         styleChips();
         List<Deal> l = filter(DealRepo.all(), query, cat, store);
@@ -798,7 +807,7 @@ public class MainActivity extends Activity {
         col.addView(menuRow("कैशबैक वॉलेट", TEXT, new View.OnClickListener() { public void onClick(View v) { show(WALLET); } }));
         final LinearLayout adminSlot = col(this);
         col.addView(adminSlot, lp(MATCH, WRAP));
-        if (Fb.isAdminCached(this)) adminSlot.addView(menuRow("एडमिन पैनल", ORANGE_DARK, page(PageActivity.ADMIN)));
+        if (Fb.isAdminCached(this)) { adminSlot.addView(menuRow("एडमिन पैनल", ORANGE_DARK, page(PageActivity.ADMIN))); adminSlot.addView(menuRow("डील जोड़ें", ORANGE_DARK, addDeal())); }
         col.addView(menuRow("बचत कैलकुलेटर", TEXT, page(PageActivity.CALC)));
         col.addView(menuRow("जानकारी और प्राइवेसी नीति", TEXT, page(PageActivity.ABOUT)));
         col.addView(menuRow("लॉगआउट", TEXT, new View.OnClickListener() {
@@ -848,7 +857,7 @@ public class MainActivity extends Activity {
                     verifyRow.addView(again, margins(lp(WRAP, WRAP), MainActivity.this, 0, 6, 0, 0));
                 }
                 adminSlot.removeAllViews();
-                if ((Boolean) r[2]) adminSlot.addView(menuRow("एडमिन पैनल", ORANGE_DARK, page(PageActivity.ADMIN)));
+                if ((Boolean) r[2]) { adminSlot.addView(menuRow("एडमिन पैनल", ORANGE_DARK, page(PageActivity.ADMIN))); adminSlot.addView(menuRow("डील जोड़ें", ORANGE_DARK, addDeal())); }
             }
             public void fail(Exception e) {
                 if (g != gen || tab != ACCOUNT) return;

@@ -36,6 +36,15 @@ public class PageActivity extends Activity {
 
     private String page;
     private LinearLayout body;
+    private LinearLayout dealsSection;
+    private boolean resumedOnce;
+
+    @Override protected void onResume() {
+        super.onResume();
+        // back from the add / edit deal screen: show the updated list
+        if (resumedOnce && dealsSection != null) AdminDeals.reload(this, dealsSection);
+        resumedOnce = true;
+    }
 
     public static void open(Activity a, String page) {
         Intent i = new Intent(a, PageActivity.class);
@@ -329,6 +338,8 @@ public class PageActivity extends Activity {
             body.addView(note("यह पेज सिर्फ़ एडमिन के लिए है।"));
             return;
         }
+        dealsSection = AdminDeals.section(this);
+        body.addView(dealsSection);
         body.addView(adminAddCashback());
         final LinearLayout dyn = col(this);
         body.addView(dyn, lp(MATCH, WRAP));

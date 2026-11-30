@@ -41,11 +41,19 @@ public final class DealViews {
         LinearLayout pr = row(a);
         pr.setGravity(Gravity.BOTTOM);
         pr.addView(tv(a, Deal.rupees(d.price), sp, TEXT, true));
-        TextView mrp = strike(tv(a, Deal.rupees(d.mrp), sp - 4, TEXT2, false));
-        LinearLayout.LayoutParams p = lp(WRAP, WRAP);
-        p.setMargins(dp(a, 6), 0, 0, dp(a, 1));
-        pr.addView(mrp, p);
+        if (d.hasMrp()) {   // no MRP known (Meesho web shows none): price only, no strike-through
+            TextView mrp = strike(tv(a, Deal.rupees(d.mrp), sp - 4, TEXT2, false));
+            LinearLayout.LayoutParams p = lp(WRAP, WRAP);
+            p.setMargins(dp(a, 6), 0, 0, dp(a, 1));
+            pr.addView(mrp, p);
+        }
         return pr;
+    }
+
+    /** "₹X की बचत", or a plain line when the MRP is not known (keeps card heights equal). */
+    static String saveLine(Deal d) {
+        if (d.hasMrp()) return Deal.rupees(d.savings()) + " की बचत";
+        return d.cashbackPercent > 0 ? "+ " + d.cashbackLabel() : "सबसे कम दाम";
     }
 
     /** Small "X% कैशबैक" pill. */
@@ -64,10 +72,12 @@ public final class DealViews {
         iv.ratio = ratio;
         iv.setContentDescription(d.title + " photo");
         imgBox.addView(iv, new FrameLayout.LayoutParams(MATCH, WRAP));
-        ImageLoader.get(a).load(d.image, iv, d.category, d.title);
-        FrameLayout.LayoutParams op = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP | Gravity.START);
-        op.setMargins(dp(a, 8), dp(a, 8), 0, 0);
-        imgBox.addView(offBadge(a, d.percentOff()), op);
+        ImageLoader.get(a).load(d, iv);
+        if (d.percentOff() > 0) {
+            FrameLayout.LayoutParams op = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP | Gravity.START);
+            op.setMargins(dp(a, 8), dp(a, 8), 0, 0);
+            imgBox.addView(offBadge(a, d.percentOff()), op);
+        }
         if (d.cashbackPercent > 0) {
             FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM | Gravity.START);
             cp.setMargins(dp(a, 8), 0, 0, dp(a, 8));
@@ -97,7 +107,7 @@ public final class DealViews {
         title.setMinLines(2);
         info.addView(title, margins(lp(MATCH, WRAP), a, 0, 5, 0, 4));
         info.addView(priceRow(a, d, 16));
-        TextView save = tv(a, Deal.rupees(d.savings()) + " की बचत", 11, GREEN, true);
+        TextView save = tv(a, saveLine(d), 11, GREEN, true);
         info.addView(save, margins(lp(WRAP, WRAP), a, 0, 2, 0, 6));
         info.addView(quickBuy(a, d, 13), lp(MATCH, WRAP));
         col.addView(info);
@@ -120,7 +130,7 @@ public final class DealViews {
         LinearLayout bottom = row(a);
         LinearLayout left = col(a);
         left.addView(priceRow(a, d, 18));
-        left.addView(tv(a, Deal.rupees(d.savings()) + " की बचत", 12, GREEN, true));
+        left.addView(tv(a, saveLine(d), 12, GREEN, true));
         bottom.addView(left, lpw(1));
         bottom.addView(quickBuy(a, d, 14), lp(dp(a, 110), WRAP));
         info.addView(bottom, lp(MATCH, WRAP));

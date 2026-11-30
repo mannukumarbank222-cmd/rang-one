@@ -11,16 +11,36 @@ import java.util.Locale;
 /** One deal. The link field may be a plain store URL today and an affiliate (EarnKaro / Cuelinks) link later. */
 public class Deal {
     public String id, title, store, category, image, link, description;
+    /** Photo picked from the owner's gallery, base64 JPEG (no "data:" prefix). Used when not empty. */
+    public String imageData = "";
     public double mrp, price;
+    /** Owner can switch a deal off without deleting it (Firestore deals). */
+    public boolean active = true;
+    /** Placeholder/demo row: hidden as soon as any real deal exists. */
+    public boolean sample;
+    /** Milliseconds; 0 for deals.json rows. */
+    public long createdAt;
+    /** true for deals that came from the Firestore deals collection (owner added them in the app). */
+    public boolean fromFirestore;
     /** Share of the price given back as cashback (owner sets it per deal in deals.json). */
     public double cashbackPercent;
 
+    /** A real MRP above the price exists — only then show strike-through, % off and savings. */
+    public boolean hasMrp() { return mrp > 0 && price >= 0 && mrp > price; }
+
     public int percentOff() {
-        if (mrp <= 0 || price >= mrp) return 0;
+        if (!hasMrp()) return 0;
         return (int) Math.round((mrp - price) * 100.0 / mrp);
     }
 
-    public double savings() { return Math.max(0, mrp - price); }
+    public double savings() { return hasMrp() ? mrp - price : 0; }
+
+    /** What the image loader should show: the gallery photo when there is one, else the image URL. */
+    public String imageSrc() {
+        if (imageData != null && !imageData.isEmpty())
+            return imageData.startsWith("data:") ? imageData : "data:image/jpeg;base64," + imageData;
+        return image;
+    }
 
     /** Estimated cashback on the deal price, rounded down to whole rupees. */
     public double estCashback() { return Math.floor(price * cashbackPercent / 100.0); }
@@ -44,18 +64,58 @@ public class Deal {
         d.mrp = o.optDouble("mrp", 0);
         d.price = o.optDouble("price", 0);
         d.cashbackPercent = Math.max(0, Math.min(50, o.optDouble("cashbackPercent", 0)));
+        d.imageData = o.optString("imageData", "");
+        d.active = o.optBoolean("active", true);
+        d.sample = o.optBoolean("sample", false);
+        d.createdAt = o.optLong("createdAt", 0);
+        d.fromFirestore = o.optBoolean("fs", false);
+        if (Double.isNaN(d.mrp)) d.mrp = 0;
+        if (Double.isNaN(d.price)) d.price = 0;
         return d;
     }
 
-    public JSONObject toJson() {
+    /** Light JSON (no gallery photo) — for intents, favourites and recents. */
+    public JSONObject toJson() { return toJson(false); }
+
+    public JSONObject toJson(boolean withImageData) {
         JSONObject o = new JSONObject();
         try {
             o.put("id", id); o.put("title", title); o.put("store", store); o.put("category", category);
             o.put("image", image); o.put("link", link); o.put("description", description);
             o.put("mrp", mrp); o.put("price", price); o.put("cashbackPercent", cashbackPercent);
+            o.put("active", active); o.put("createdAt", createdAt);
+            if (sample) o.put("sample", true);
+            if (fromFirestore) o.put("fs", true);
+            if (withImageData && imageData != null && !imageData.isEmpty()) o.put("imageData", imageData);
         } catch (JSONException ignored) { }
         return o;
     }
+
+    /** A deals/{id} Firestore document (already decoded by {@link Fb#decodeDoc}). */
+    public static Deal fromDoc(java.util.Map<String, Object> m) {
+        Deal d = new Deal();
+        d.id = "fs_" + Fb.str(m, "_id");
+        d.title = Fb.str(m, "title");
+        d.store = Fb.str(m, "store");
+        d.category = Fb.str(m, "category");
+        d.image = Fb.str(m, "image");
+        d.imageData = Fb.str(m, "imageData");
+        d.link = Fb.str(m, "link");
+        d.description = Fb.str(m, "description");
+        d.mrp = Fb.num(m, "mrp");
+        d.price = Fb.num(m, "price");
+        d.cashbackPercent = Math.max(0, Math.min(50, Fb.num(m, "cashbackPercent")));
+        Object a = m.get("active");
+        d.active = !(a instanceof Boolean) || (Boolean) a;
+        Object s = m.get("sample");
+        d.sample = s instanceof Boolean && (Boolean) s;
+        d.createdAt = Fb.date(m, "createdAt").getTime();
+        d.fromFirestore = true;
+        return d;
+    }
+
+    /** Firestore document id for a deal that came from Firestore, else null. */
+    public String docId() { return fromFirestore && id.startsWith("fs_") ? id.substring(3) : null; }
 
     /** Accepts either {"deals":[...]} or a bare array. Skips malformed rows. */
     public static List<Deal> parseList(String json) throws JSONException {
@@ -66,7 +126,7 @@ public class Deal {
             JSONObject o = arr.optJSONObject(i);
             if (o == null) continue;
             Deal d = fromJson(o);
-            if (d.id.isEmpty() || d.title.isEmpty()) continue;
+            if (d.id.isEmpty() || d.title.isEmpty() || !d.active) continue;
             out.add(d);
         }
         sortByStore(out);

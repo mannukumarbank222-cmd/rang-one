@@ -65,12 +65,14 @@ public class DetailActivity extends Activity {
         SquareImageView iv = new SquareImageView(this);
         iv.ratio = 0.7f;   // big, but leaves the price and cashback box on the first screen
         imgBox.addView(iv, new FrameLayout.LayoutParams(MATCH, WRAP));
-        ImageLoader.get(this).load(d.image, iv, d.category, d.title);
-        TextView off = offBadge(this, d.percentOff());
-        off.setTextSize(14);
-        FrameLayout.LayoutParams op = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP | Gravity.START);
-        op.setMargins(dp(this, 12), dp(this, 12), 0, 0);
-        imgBox.addView(off, op);
+        ImageLoader.get(this).load(d, iv);
+        if (d.percentOff() > 0) {
+            TextView off = offBadge(this, d.percentOff());
+            off.setTextSize(14);
+            FrameLayout.LayoutParams op = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP | Gravity.START);
+            op.setMargins(dp(this, 12), dp(this, 12), 0, 0);
+            imgBox.addView(off, op);
+        }
         // keep the photo from taking the whole screen
         LinearLayout.LayoutParams ip = lp(MATCH, WRAP);
         ip.setMargins(dp(this, 24), dp(this, 12), dp(this, 24), 0);
@@ -89,18 +91,27 @@ public class DetailActivity extends Activity {
         LinearLayout pr = row(this);
         pr.setGravity(Gravity.BOTTOM);
         pr.addView(tv(this, Deal.rupees(d.price), 28, TEXT, true));
-        TextView mrp = strike(tv(this, "MRP " + Deal.rupees(d.mrp), 15, TEXT2, false));
-        mrp.setPadding(dp(this, 10), 0, 0, dp(this, 4));
-        pr.addView(mrp);
-        TextView pct = tv(this, d.percentOff() + "% छूट", 15, d.isLoot() ? RED : GREEN, true);
-        pct.setPadding(dp(this, 10), 0, 0, dp(this, 4));
-        pr.addView(pct);
+        if (d.hasMrp()) {
+            TextView mrp = strike(tv(this, "MRP " + Deal.rupees(d.mrp), 15, TEXT2, false));
+            mrp.setPadding(dp(this, 10), 0, 0, dp(this, 4));
+            pr.addView(mrp);
+            if (d.percentOff() > 0) {
+                TextView pct = tv(this, d.percentOff() + "% छूट", 15, d.isLoot() ? RED : GREEN, true);
+                pct.setPadding(dp(this, 10), 0, 0, dp(this, 4));
+                pr.addView(pct);
+            }
+        }
         info.addView(pr);
 
-        TextView save = tv(this, "आप बचाते हैं " + Deal.rupees(d.savings()) + "  ·  You save " + Deal.rupees(d.savings()), 15, GREEN, true);
-        save.setBackground(round(GREEN_LIGHT, dp(this, 10)));
-        save.setPadding(dp(this, 12), dp(this, 10), dp(this, 12), dp(this, 10));
-        info.addView(save, margins(lp(MATCH, WRAP), this, 0, 12, 0, 0));
+        if (d.hasMrp()) {
+            TextView save = tv(this, "आप बचाते हैं " + Deal.rupees(d.savings()) + "  ·  You save " + Deal.rupees(d.savings()), 15, GREEN, true);
+            save.setBackground(round(GREEN_LIGHT, dp(this, 10)));
+            save.setPadding(dp(this, 12), dp(this, 10), dp(this, 12), dp(this, 10));
+            info.addView(save, margins(lp(MATCH, WRAP), this, 0, 12, 0, 0));
+        } else {
+            TextView save = tv(this, "दाम " + d.store + " पर अभी का — ख़रीदने से पहले स्टोर में देख लें", 13, TEXT2, false);
+            info.addView(save, margins(lp(MATCH, WRAP), this, 0, 6, 0, 0));
+        }
 
         cashBox = col(this);
         info.addView(cashBox, margins(lp(MATCH, WRAP), this, 0, 10, 0, 0));
@@ -200,7 +211,8 @@ public class DetailActivity extends Activity {
     }
 
     private void share() {
-        String text = d.title + "\n" + Deal.rupees(d.price) + " (MRP " + Deal.rupees(d.mrp) + ", " + d.percentOff() + "% छूट) — "
+        String text = d.title + "\n" + Deal.rupees(d.price)
+                + (d.hasMrp() ? " (MRP " + Deal.rupees(d.mrp) + ", " + d.percentOff() + "% छूट)" : "") + " — "
                 + d.store + "\n" + Buy.finalUrl(d, "share") + "\n\nबचत मेला ऐप पर मिली डील";
         Intent s = new Intent(Intent.ACTION_SEND);
         s.setType("text/plain");

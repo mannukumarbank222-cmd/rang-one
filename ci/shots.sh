@@ -1,7 +1,9 @@
 #!/bin/bash
-# Bachat Mela 1.1 screenshots + end-to-end check on an Android 13 emulator (Pixel 2 profile, 1080x1920).
-# Registers a throwaway account through the UI, buys once while logged in, verifies the click document via
-# Firestore REST, and deletes the account through the UI at the end.
+# Bachat Mela 1.2 screenshots + end-to-end check on an Android 13 emulator (Pixel 2 profile, 1080x1920).
+# Home with the real product photos, detail pages (with and without MRP), the Share → Bachat Mela flow while
+# logged out and as a normal (non-admin) user. Registers a throwaway account through the UI, buys once while
+# logged in, verifies the click document via Firestore REST, and deletes the account through the UI at the end.
+# No withdrawals are ever submitted (the withdraw form is only validated and cancelled).
 set -x
 P=app.bachatmela.deals
 A=$P/.MainActivity
@@ -40,7 +42,7 @@ typein() { tap "id:$1"; sleep 1; adb shell input text "$2"; sleep 1; hidekb; }
 tapscroll() { tap "$1" || { adb shell input swipe 540 1400 540 700 300; sleep 1; tap "$1"; }; }
 upscroll() { adb shell input swipe 540 1500 540 500 400; sleep 2; }
 
-adb install -r BachatMela_v1.1.apk
+adb install -r BachatMela_v1.2.apk
 adb shell pm list packages | grep $P
 adb shell dumpsys package $P | grep -E "versionName|versionCode|permission" > shots/dumpsys.txt
 adb shell settings put global sysui_demo_allowed 1
@@ -52,10 +54,10 @@ adb shell am broadcast -a com.android.systemui.demo -e command notifications -e 
 adb logcat -c
 
 # ---- logged out: browsing never needs a login
-go; sleep 20
+go; sleep 25
 adb shell am force-stop $P; sleep 1
 go
-shot 01_home 10
+shot 01_home 15
 dump; python3 - <<'PY' > shots/home_order.txt
 import re
 s=open('shots/ui_last.xml',encoding='utf8').read()
@@ -70,8 +72,11 @@ go --es tab cats
 shot 03_categories 4
 upscroll
 shot 03b_categories_by_store 1
-go --es tab home --es deal bm025
-shot 04_detail_logged_out 6
+go --es tab home --es deal bm101
+shot 04_detail_meesho_no_mrp 8
+adb shell input keyevent 4; sleep 1
+go --es tab home --es deal bm114
+shot 04b_detail_amazon_logged_out 8
 tap "Buy on"; sleep 3
 shot 05_buy_hint_logged_out 1
 tap "अभी नहीं"; sleep 8
@@ -79,6 +84,20 @@ adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActi
 shot extra_store_opened_guest 2
 adb shell input keyevent 4; sleep 1
 crashcheck 2
+
+# ---- Share → Bachat Mela while logged out: asks to log in first, keeps the link
+adb shell cmd package query-activities -a android.intent.action.SEND -t text/plain > shots/share_targets.txt 2>&1
+grep -c "app.bachatmela.deals/.AddDealActivity" shots/share_targets.txt >> shots/share_targets.txt
+SHARE_TEXT="Check out this product on Amazon https://www.amazon.in/dp/B0FC2Y3XGV"
+share() { adb shell "am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '$SHARE_TEXT' -n $P/.AddDealActivity"; }
+share
+shot 06a_share_logged_out 5
+if has "पहले लॉगिन करें" && has "amazon.in/dp/B0FC2Y3XGV"; then echo "SHARE_LOGGED_OUT_OK (login asked, link kept)" > shots/share_check.txt; else echo "SHARE_LOGGED_OUT_FAIL" > shots/share_check.txt; fi
+tap "id:b_submit"; sleep 3
+shot 06b_share_login_screen 1
+adb shell input keyevent 4; sleep 1
+adb shell input keyevent 4; sleep 1
+crashcheck share1
 
 # ---- wallet asks for login; register through the UI
 go --es tab wallet
@@ -104,8 +123,16 @@ tap "अनुरोध भेजें"; sleep 2
 shot 11_withdraw_validation 1
 tap "रद्द करें"; sleep 1
 
+# ---- Share as a normal (non-admin) user: polite "owner only" message
+share
+waitfor "सिर्फ़ मालिक डील जोड़ सकते हैं" 20
+shot 06c_share_non_admin 2
+if has "सिर्फ़ मालिक डील जोड़ सकते हैं"; then echo "SHARE_NON_ADMIN_OK" >> shots/share_check.txt; else echo "SHARE_NON_ADMIN_FAIL" >> shots/share_check.txt; fi
+adb shell input keyevent 4; sleep 1
+crashcheck share2
+
 # ---- logged-in Buy creates clicks/{id}
-go --es tab home --es deal bm025
+go --es tab home --es deal bm114
 shot 12_detail_logged_in 6
 tap "Buy on"; sleep 10
 adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" > shots/buy_handoff_logged_in.txt
@@ -139,8 +166,8 @@ go --es tab home --es page about
 shot 15_about 4
 go --es tab home --es page calc
 shot 16_calculator 4
-go --es tab home --es deal bm002; sleep 4; tap "सेव करें"; sleep 1
-go --es tab home --es deal bm026; sleep 4; tap "सेव करें"; sleep 1
+go --es tab home --es deal bm101; sleep 4; tap "सेव करें"; sleep 1
+go --es tab home --es deal bm120; sleep 4; tap "सेव करें"; sleep 1
 go --es tab favs --es recent 0
 shot 17_favourites 4
 crashcheck 4
@@ -177,6 +204,8 @@ shot extra_offline 6
 adb shell svc wifi enable; adb shell svc data enable
 crashcheck 5
 adb logcat -d > shots/logcat.txt 2>&1
+adb logcat -d -s BM_DEALS > shots/deals_log.txt 2>&1
+cat shots/share_check.txt
 rm -f shots/ui_last.xml
 ls -la shots
 exit 0
